@@ -57,10 +57,15 @@ export const getCollection = cache(async (id: number) =>
   (await serving()) ? read.getCollection(db(), id) : null
 )
 
-/** A shelf's images, narrowed to those carrying every one of `tags` when any are named. */
+/** A shelf's images, narrowed to those carrying every one of `tags` and none of `not`. */
 export async function listCollectionPosts(
   collectionId: number,
-  options: { after?: number; perPage?: number; tags?: readonly string[] } = {}
+  options: {
+    after?: number
+    perPage?: number
+    tags?: readonly string[]
+    not?: readonly string[]
+  } = {}
 ) {
   if (!(await serving())) return { posts: [], hasMore: false }
   return read.listCollectionPosts(db(), collectionId, {

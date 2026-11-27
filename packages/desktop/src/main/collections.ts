@@ -88,6 +88,7 @@ export async function readCollectionPosts(options: {
   after?: number
   perPage?: number
   tags?: string[]
+  not?: string[]
 }): Promise<CollectionPostPage> {
   const db = boardDb()
   if (!db) return { posts: [], hasMore: false }
@@ -98,6 +99,7 @@ export async function readCollectionPosts(options: {
       after: options.after,
       perPage,
       tags: options.tags,
+      not: options.not,
     })
   )
 }

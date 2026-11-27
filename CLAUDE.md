@@ -231,9 +231,11 @@ of image on the board.
   transaction. **No tag write touches the shelf**: a tag is a word about images, like a
   source. Counts are counted in the read.
 - **A shelf's page has a pill per tag above its images** (`collection-tag-bar.tsx`), each a
-  link: pressed, it narrows the shelf to images carrying it, and lit pills combine as
-  **AND** (`postHasTags`). The filter is `?tags=a+b`, spelled by `collectionHref(id, tags)`,
-  read by `readCollectionTags`, toggled by `toggleCollectionTag`; the feed's later chunks
+  link: a press **cycles** it — off → included → excluded (struck through in red, no `-`
+  prefix) → off — and lit pills combine as **AND**: every included tag, none of the excluded
+  (`postMatchesTags`). The filter is `?tags=a+b&not=c`, spelled by
+  `collectionHref(id, { tags, not })`, read by `readCollectionTags`, stepped by
+  `cycleCollectionTag`, the same on the desktop; the feed's later chunks
   carry it through `loadMoreCollectionPosts`, and a filtered shelf is `noindex` with
   `robots.txt` disallowing `/collections/*?`. An image page links its tags back the same
   way.

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { collectionHref, toggleCollectionTag } from '@common/collections'
+import { collectionHref, cycleCollectionTag } from '@common/collections'
 import { RATING_COLOR, RATING_LABEL, tagLabel } from '@common/search'
 import type { Collection, CollectionPost } from '../../../shared/api'
 import { BUTTON, BUTTON_SM, buttonToggle } from './buttons'
@@ -56,7 +56,8 @@ export function CollectionView({
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [nonce, setNonce] = useState(0)
-  const { tags, active, setActive, reload: reloadTags } = useShelfTags(collectionId)
+  const { tags, filter, setFilter, reload: reloadTags } = useShelfTags(collectionId)
+  const filtered = filter.tags.length + filter.not.length > 0
 
   const [renaming, setRenaming] = useState(false)
   const closeRenaming = useCallback(() => setRenaming(false), [])
@@ -79,7 +80,12 @@ export function CollectionView({
   useEffect(() => {
     let alive = true
     void window.api
-      .listCollectionPosts({ collectionId, perPage: CHUNK, tags: active })
+      .listCollectionPosts({
+        collectionId,
+        perPage: CHUNK,
+        tags: [...filter.tags],
+        not: [...filter.not],
+      })
       .then((page) => {
         if (!alive) return
         setPosts(page.posts)
@@ -89,7 +95,7 @@ export function CollectionView({
     return () => {
       alive = false
     }
-  }, [collectionId, nonce, active])
+  }, [collectionId, nonce, filter])
 
   /** Read this shelf again — what every write here owes the grid it just changed. */
   const reload = useCallback(() => {
@@ -105,7 +111,8 @@ export function CollectionView({
       collectionId,
       after: last.id,
       perPage: CHUNK,
-      tags: active,
+      tags: [...filter.tags],
+      not: [...filter.not],
     })
     // Appended, never replaced: a chunk landing must not reflow rows already scrolled past.
     setPosts((current) => [...current, ...page.posts])
@@ -270,19 +277,37 @@ export function CollectionView({
         <TagBar
           collectionId={collectionId}
           tags={tags}
-          active={active}
-          onToggle={(tag) => {
+          filter={filter}
+          onCycle={(tag) => {
             setLoading(true)
             setSelected([])
-            setActive((was) => toggleCollectionTag(was, tag))
+            setFilter((was) => cycleCollectionTag(was, tag))
+          }}
+          onClear={() => {
+            setLoading(true)
+            setSelected([])
+            setFilter({ tags: [], not: [] })
           }}
           onChanged={() => {
             reloadTags()
             reload()
           }}
-          onRenamed={(from, to) =>
-            setActive((was) => was.map((name) => (name === from ? to : name)))
-          }
+          onRenamed={(from, to) => {
+            const rename = (name: string) => (name === from ? to : name)
+            setFilter((was) =>
+              was.tags.includes(from) || was.not.includes(from)
+                ? { tags: was.tags.map(rename), not: was.not.map(rename) }
+                : was
+            )
+          }}
+          onDeleted={(gone) => {
+            const keep = (name: string) => name !== gone
+            setFilter((was) =>
+              was.tags.includes(gone) || was.not.includes(gone)
+                ? { tags: was.tags.filter(keep), not: was.not.filter(keep) }
+                : was
+            )
+          }}
         />
 
         {notice && (
@@ -322,7 +347,7 @@ export function CollectionView({
                   : null
               )
               reloadTags()
-              if (active.length > 0) {
+              if (filtered) {
                 setSelected([])
                 reload()
               }
@@ -334,8 +359,11 @@ export function CollectionView({
           <p className="border border-border bg-surface px-4 py-10 text-center text-sm text-muted">
             {loading
               ? 'Loading…'
-              : active.length > 0
-                ? `No image here carries ${active.length === 1 ? tagLabel(active[0]) : `all of ${active.map(tagLabel).join(', ')}`}.`
+              : filtered
+                ? `No image here matches ${[
+                    ...filter.tags.map(tagLabel),
+                    ...filter.not.map((name) => `not ${tagLabel(name)}`),
+                  ].join(', ')}.`
                 : 'Nothing in this collection yet.'}
           </p>
         ) : (
@@ -416,7 +444,7 @@ export function CollectionView({
               reloadTags()
               // Only a filtered grid can have lost or gained this image; an unfiltered one
               // is exactly as it was, and re-reading it would close nothing and flash.
-              if (active.length > 0) reload()
+              if (filtered) reload()
             }}
             onDeleted={() => {
               setViewing(false)

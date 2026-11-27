@@ -83,15 +83,18 @@ export async function cachedCollections(
   return fill
 }
 
-/** One shelf's screenful, by shelf, cursor, size and the tag pills lit — the four things
- *  that decide which rows come back. Held for the session only; see the note at the top. */
+/** One shelf's screenful, by shelf, cursor, size and the tag pills lit, included and
+ *  excluded apart — what decides which rows come back. Held for the session only; see the
+ *  note at the top. */
 export async function cachedCollectionPosts(
-  key: { collectionId: number; after?: number; perPage?: number; tags?: string[] },
+  key: { collectionId: number; after?: number; perPage?: number; tags?: string[]; not?: string[] },
   read: () => Promise<CollectionPostPage>
 ): Promise<CollectionPostPage> {
-  // Sorted, so lighting two pills in either order is one page and not two.
-  const tags = [...(key.tags ?? [])].sort().join(' ')
-  const id = `${key.collectionId}:${key.after ?? 0}:${key.perPage ?? 0}:${tags}`
+  // Sorted, so lighting two pills in either order is one page and not two; the two lists
+  // kept apart as JSON, so `a` included is never the same key as `a` excluded.
+  const tags = [...(key.tags ?? [])].sort()
+  const not = [...(key.not ?? [])].sort()
+  const id = JSON.stringify([key.collectionId, key.after ?? 0, key.perPage ?? 0, tags, not])
   const held = pages.get(id)
   if (held) return held
 

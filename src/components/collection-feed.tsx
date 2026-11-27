@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import type { CollectionPost } from '@/lib/data/collections'
 import { CollectionGrid } from '@/components/collection-grid'
 import { loadMoreCollectionPosts } from '@/lib/api/collections'
+import type { CollectionTagFilter } from '@common/collections'
 
 /** Less than a row, so a landing chunk does not chain-fire the next request before anyone
  *  scrolls. */
@@ -21,14 +22,14 @@ const PREFETCH_MARGIN = '100px'
  */
 export function CollectionFeed({
   collectionId,
-  tags,
+  filter,
   initialPosts,
   hasMore: initialHasMore,
 }: {
   collectionId: number
   /** The pills lit above the feed. Every later chunk is asked for with the same ones, so a
    *  filtered shelf does not turn back into the whole shelf on the way down. */
-  tags: string[]
+  filter: CollectionTagFilter
   initialPosts: CollectionPost[]
   hasMore: boolean
 }) {
@@ -50,7 +51,7 @@ export function CollectionFeed({
     setPending(true)
     setFailed(false)
     try {
-      const next = await loadMoreCollectionPosts({ collectionId, after: oldest.id, tags })
+      const next = await loadMoreCollectionPosts({ collectionId, after: oldest.id, filter })
       setHasMore(next.hasMore)
       if (next.posts.length === 0) return
       setChunks((current) => [...current, next.posts])
@@ -62,7 +63,7 @@ export function CollectionFeed({
       busy.current = false
       setPending(false)
     }
-  }, [canLoad, collectionId, oldest, tags])
+  }, [canLoad, collectionId, oldest, filter])
 
   useEffect(() => {
     const node = sentinel.current

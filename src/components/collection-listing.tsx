@@ -22,6 +22,7 @@ import {
   collectionHref,
   collectionsHref,
   type CollectionListFilter,
+  type CollectionTagFilter,
 } from '@common/collections'
 import { isRestricted, RATING_LABEL, tagLabel } from '@common/search'
 import { SITE_NAME } from '@/config'
@@ -82,8 +83,9 @@ export async function CollectionListing({ filter }: { filter: CollectionListFilt
 }
 
 /** One collection — `/collections/[id]`, narrowed to the images carrying every one of
- *  `tags`. */
-export async function CollectionPage({ id, tags }: { id: string; tags: string[] }) {
+ *  `filter.tags` and none of `filter.not`. */
+export async function CollectionPage({ id, filter }: { id: string; filter: CollectionTagFilter }) {
+  const filtered = filter.tags.length + filter.not.length > 0
   if (!isDatabaseConfigured()) {
     return (
       <div className="mx-auto w-full max-w-7xl px-3 py-4">
@@ -108,7 +110,7 @@ export async function CollectionPage({ id, tags }: { id: string; tags: string[] 
   }
 
   const [{ posts, hasMore }, shelfTags] = await Promise.all([
-    listCollectionPosts(collectionId, { perPage: COLLECTION_PAGE_SIZE, tags }),
+    listCollectionPosts(collectionId, { perPage: COLLECTION_PAGE_SIZE, ...filter }),
     listCollectionTags(collectionId),
   ])
 
@@ -139,15 +141,15 @@ export async function CollectionPage({ id, tags }: { id: string; tags: string[] 
         </span>
       </div>
 
-      <CollectionTagBar collectionId={collectionId} tags={shelfTags} active={tags} />
+      <CollectionTagBar collectionId={collectionId} tags={shelfTags} filter={filter} />
 
       {posts.length === 0 ? (
         <p className="rounded-lg border border-border bg-surface px-4 py-10 text-center text-sm text-muted">
-          {tags.length === 0 ? (
+          {!filtered ? (
             'Nothing in this collection.'
           ) : (
             <>
-              No image here carries {tags.length === 1 ? 'that tag' : 'all of those tags'}.{' '}
+              No image here matches {filter.tags.length + filter.not.length === 1 ? 'that tag' : 'those tags'}.{' '}
               <Link href={collectionHref(collectionId)} className="text-accent hover:underline">
                 Show everything
                 <NavProgress />
@@ -160,9 +162,9 @@ export async function CollectionPage({ id, tags }: { id: string; tags: string[] 
         // same route with other pills lit keeps a client component mounted — so without a
         // new key the old filter's images would stay on screen above the new ones.
         <CollectionFeed
-          key={tags.join(' ')}
+          key={`${filter.tags.join(' ')}|${filter.not.join(' ')}`}
           collectionId={collectionId}
-          tags={tags}
+          filter={filter}
           initialPosts={posts}
           hasMore={hasMore}
         />
@@ -176,7 +178,10 @@ export async function CollectionPage({ id, tags }: { id: string; tags: string[] 
  * a name — where a search result is not, so a shelf narrowed by its tag pills is `noindex`
  * and canonical to the whole shelf, the way a search of the shelf list is.
  */
-export async function collectionMetadata(id: string, tags: string[] = []): Promise<Metadata> {
+export async function collectionMetadata(
+  id: string,
+  { tags, not }: CollectionTagFilter = { tags: [], not: [] }
+): Promise<Metadata> {
   const collectionId = Number(id)
   if (!Number.isInteger(collectionId) || collectionId < 1) return { title: 'Collection not found' }
   if (!isDatabaseConfigured()) return { title: 'Collection' }
@@ -202,10 +207,13 @@ export async function collectionMetadata(id: string, tags: string[] = []): Promi
   } in ${collection.name}.`
 
   return {
-    title: tags.length > 0 ? `${collection.name}: ${tags.map(tagLabel).join(', ')}` : collection.name,
+    title:
+      tags.length + not.length > 0
+        ? `${collection.name}: ${[...tags.map(tagLabel), ...not.map((name) => `not ${tagLabel(name)}`)].join(', ')}`
+        : collection.name,
     description,
     alternates: { canonical: `${collectionsHref()}/${collection.id}` },
-    robots: tags.length > 0 ? { index: false, follow: true } : undefined,
+    robots: tags.length + not.length > 0 ? { index: false, follow: true } : undefined,
     openGraph: {
       type: 'website',
       siteName: SITE_NAME,

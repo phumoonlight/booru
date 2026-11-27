@@ -79,8 +79,8 @@ export async function listPostTags(
 }
 
 /**
- * The condition "this image carries every one of `names`", for a row aliased `p` — what
- * `listCollectionPosts` applies when a shelf's URL names tags.
+ * The condition "this image carries every one of `names` and none of `excluded`", for a row
+ * aliased `p` — what `listCollectionPosts` applies when a shelf's URL names tags.
  *
  * **AND, counted rather than joined.** `(post_id, tag_id)` is the primary key of the link
  * table, so an image cannot carry one tag twice: if as many of the shelf's tags named here
@@ -90,18 +90,34 @@ export async function listPostTags(
  * The names are matched within the shelf's own tags, which is the whole of what makes this
  * local: `landscape` on one shelf and `landscape` on another are two rows, and only the
  * one belonging to `p`'s collection can match here.
+ *
+ * The exclusion is a `not exists` over the same join: none of them is "zero of them".
  */
-export function postHasTags(db: Db, names: readonly string[]) {
+export function postMatchesTags(db: Db, names: readonly string[], excluded: readonly string[] = []) {
   const wanted = [...names]
+  const unwanted = [...excluded]
   // No names is `true`, not a subquery that happens to be skipped: Postgres plans the
   // subquery either way, so an unfiltered shelf would otherwise need `collection_post_tags`
   // to exist — and a website deployed ahead of its migration would draw every shelf empty.
-  if (wanted.length === 0) return db`true`
-  return db`(
+  const has =
+    wanted.length === 0
+      ? db`true`
+      : db`(
     select count(*) from ${db(postTags)} pt
       join ${db(tags)} t on t.id = pt.tag_id
      where pt.post_id = p.id
        and t.collection_id = p.collection_id
        and t.name = any(${wanted}::text[])
   ) = ${wanted.length}::int`
+  const lacks =
+    unwanted.length === 0
+      ? db`true`
+      : db`not exists (
+    select 1 from ${db(postTags)} pt
+      join ${db(tags)} t on t.id = pt.tag_id
+     where pt.post_id = p.id
+       and t.collection_id = p.collection_id
+       and t.name = any(${unwanted}::text[])
+  )`
+  return db`(${has} and ${lacks})`
 }

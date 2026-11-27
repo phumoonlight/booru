@@ -44,6 +44,7 @@ const collectionPostsSchema = z.object({
   // The lit pills, by name — bounded like the website's URL is, and settled against the
   // table by the query rather than here: a name the shelf does not have matches nothing.
   tags: z.array(z.string().max(COLLECTION_TAG_MAX)).max(COLLECTION_TAG_FILTER_MAX).optional(),
+  not: z.array(z.string().max(COLLECTION_TAG_MAX)).max(COLLECTION_TAG_FILTER_MAX).optional(),
 })
 
 /** A tag's name and mark arrive from text boxes: bounded here, settled by

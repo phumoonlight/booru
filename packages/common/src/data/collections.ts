@@ -1,7 +1,7 @@
 import { COLLECTION_TABLES, type CollectionListFilter } from '@common/collections'
 import { first, type Db } from '@common/db'
 import { RATINGS, type Rating } from '@common/search'
-import { postHasTags } from '@common/data/collection-tags'
+import { postMatchesTags } from '@common/data/collection-tags'
 
 /**
  * Everything a collection is, as reads — the shelf list, one shelf's contents, and the
@@ -173,8 +173,9 @@ export async function getCollection(db: Db, id: number): Promise<Collection | nu
 }
 
 /**
- * A shelf's contents, newest first, narrowed to the images carrying every one of `tags` —
- * the shelf's own tags, by name (`postHasTags`). No tags is the whole shelf.
+ * A shelf's contents, newest first, narrowed to the images carrying every one of `tags` and
+ * none of `not` — the shelf's own tags, by name (`postMatchesTags`). Neither is the whole
+ * shelf.
  *
  * `after` is the feed's cursor: strictly older than that id, never an offset, so an image
  * added mid-scroll does not slide the rows below it. The tag filter and the cursor compose,
@@ -188,11 +189,13 @@ export async function listCollectionPosts(
     perPage = COLLECTION_PAGE_SIZE,
     visibleRatings,
     tags = [],
+    not = [],
   }: {
     after?: number
     perPage?: number
     visibleRatings?: readonly Rating[]
     tags?: readonly string[]
+    not?: readonly string[]
   } = {}
 ): Promise<CollectionPostPage> {
   const allowed = [...(visibleRatings ?? RATINGS)]
@@ -203,7 +206,7 @@ export async function listCollectionPosts(
         from ${db(posts)} p
        where p.collection_id = ${collectionId}
          and ${shelfVisible(db, allowed)}
-         and ${postHasTags(db, tags)}
+         and ${postMatchesTags(db, tags, not)}
          and (${after ?? null}::int is null or p.id < ${after ?? null}::int)
        order by p.id desc
        limit ${perPage + 1}`

@@ -94,47 +94,84 @@ export function readCollectionFilter(
 export const COLLECTION_TAG_PARAM = 'tags'
 
 /**
- * One collection's contents, narrowed to the images carrying **every** one of `tags`.
+ * One collection's contents, narrowed to the images carrying **every** one of `tags` and
+ * **none** of `not`.
  *
  * AND rather than OR, which is what a pill bar is for: each pill you add is a further
  * question about the same image, and a set that grows as you narrow it would be the one
  * thing a filter must not do. Names are written as typed — they are already normalized by
  * `readCollectionTagName` on the way into the table, so the URL and the row agree.
  */
-export function collectionHref(id: number, tags: readonly string[] = []): string {
-  if (tags.length === 0) return `${COLLECTIONS_PATH}/${id}`
-  const params = new URLSearchParams({ [COLLECTION_TAG_PARAM]: tags.join(' ') })
-  return `${COLLECTIONS_PATH}/${id}?${params}`
+export function collectionHref(id: number, filter: Partial<CollectionTagFilter> = {}): string {
+  const params = new URLSearchParams()
+  if (filter.tags?.length) params.set(COLLECTION_TAG_PARAM, filter.tags.join(' '))
+  if (filter.not?.length) params.set(COLLECTION_EXCLUDE_PARAM, filter.not.join(' '))
+  const search = params.toString()
+  return search ? `${COLLECTIONS_PATH}/${id}?${search}` : `${COLLECTIONS_PATH}/${id}`
 }
 
-/** As many tags as a shelf's URL may name. A bound rather than a belief: the parameter
- *  arrives from the open web and becomes a condition per name in one query. */
-export const COLLECTION_TAG_FILTER_MAX = 16
+/** The tags an image must *not* carry — `?not=sketch`. Its own parameter rather than a `-`
+ *  prefix inside `tags`, so the pill bar can say "excluded" with a look instead of a sign. */
+export const COLLECTION_EXCLUDE_PARAM = 'not'
 
 /**
- * The tags a shelf page's `searchParams` carry, as names. Loose the way
+ * A shelf's tag filter: every one of `tags` and none of `not`. A name is in one list or
+ * neither — `cycleCollectionTag` keeps it that way, and `readCollectionTags` settles a URL
+ * naming one in both in favour of `tags`.
+ */
+export type CollectionTagFilter = { tags: readonly string[]; not: readonly string[] }
+
+/** Where a pill stands in a filter: off, included or excluded. */
+export type CollectionTagState = 'off' | 'in' | 'out'
+
+/** As many tags as a shelf's URL may name, both lists together. A bound rather than a
+ *  belief: the parameters arrive from the open web and become a condition per name. */
+export const COLLECTION_TAG_FILTER_MAX = 16
+
+function names(raw: string | string[] | undefined): string[] {
+  const value = typeof raw === 'string' ? raw : Array.isArray(raw) ? raw.join(' ') : ''
+  return parseTagInput(value).tags
+}
+
+/**
+ * The filter a shelf page's `searchParams` carry, as names. Loose the way
  * `readCollectionFilter` is: a token that could not be a tag name is dropped rather than
  * refusing the page, since the only thing on the other side of a hand-edited URL is an
  * image grid.
  */
 export function readCollectionTags(
   params: Record<string, string | string[] | undefined>
-): string[] {
-  const raw = params[COLLECTION_TAG_PARAM]
-  const value = typeof raw === 'string' ? raw : Array.isArray(raw) ? raw.join(' ') : ''
-  return parseTagInput(value).tags.slice(0, COLLECTION_TAG_FILTER_MAX)
+): { tags: string[]; not: string[] } {
+  const tags = names(params[COLLECTION_TAG_PARAM]).slice(0, COLLECTION_TAG_FILTER_MAX)
+  const not = names(params[COLLECTION_EXCLUDE_PARAM])
+    .filter((name) => !tags.includes(name))
+    .slice(0, COLLECTION_TAG_FILTER_MAX - tags.length)
+  return { tags, not }
+}
+
+export function collectionTagState(filter: CollectionTagFilter, name: string): CollectionTagState {
+  return filter.tags.includes(name) ? 'in' : filter.not.includes(name) ? 'out' : 'off'
 }
 
 /**
- * `tags` with `name` taken out if it is there and added if it is not — what one press on a
- * pill means, for the href that press is.
+ * What one press on a pill means: off → included → excluded → off. A cycle on the one pill
+ * rather than a second control or a `-` typed in front of the name, so the bar stays a row of
+ * words and the state is the pill's look.
  *
  * Here rather than in the component drawing the pills so that the website and the desktop
  * app agree about what a pill does, and so the address a pill points at is still spelled in
  * the one module that spells a collection's addresses (invariant 8).
  */
-export function toggleCollectionTag(tags: readonly string[], name: string): string[] {
-  return tags.includes(name) ? tags.filter((tag) => tag !== name) : [...tags, name]
+export function cycleCollectionTag(
+  filter: CollectionTagFilter,
+  name: string
+): { tags: string[]; not: string[] } {
+  const tags = filter.tags.filter((tag) => tag !== name)
+  const not = filter.not.filter((tag) => tag !== name)
+  const state = collectionTagState(filter, name)
+  if (state === 'off') tags.push(name)
+  if (state === 'in') not.push(name)
+  return { tags, not }
 }
 
 /**

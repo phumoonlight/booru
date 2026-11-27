@@ -1,4 +1,9 @@
 import type { CollectionPost, LatestCollectionPost } from '@/lib/data/collections'
+import {
+  COLLECTION_EXCLUDE_PARAM,
+  COLLECTION_TAG_PARAM,
+  type CollectionTagFilter,
+} from '@common/collections'
 
 /**
  * The browser's half of `src/app/api/` — what a page asks for after it has been rendered.
@@ -13,14 +18,15 @@ async function json<T>(response: Response): Promise<T> {
 export async function loadMoreCollectionPosts({
   collectionId,
   after,
-  tags,
+  filter,
 }: {
   collectionId: number
   after: number
-  tags: string[]
+  filter: CollectionTagFilter
 }): Promise<{ posts: CollectionPost[]; hasMore: boolean }> {
   const search = new URLSearchParams({ after: String(after) })
-  if (tags.length > 0) search.set('tags', tags.join(' '))
+  if (filter.tags.length > 0) search.set(COLLECTION_TAG_PARAM, filter.tags.join(' '))
+  if (filter.not.length > 0) search.set(COLLECTION_EXCLUDE_PARAM, filter.not.join(' '))
   return json(await fetch(`/api/collections/${collectionId}/posts?${search}`))
 }
 

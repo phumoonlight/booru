@@ -5,7 +5,7 @@ import { readCollectionTags } from '@common/collections'
 const NONE = { posts: [], hasMore: false }
 
 /**
- * A shelf's next chunk, older than `?after=`, narrowed by `?tags=a+b` — what
+ * A shelf's next chunk, older than `?after=`, narrowed by `?tags=a+b&not=c` — what
  * `collection-feed.tsx` asks for on the way down. The query lives in the data layer; this
  * only reads the request.
  */
@@ -22,8 +22,8 @@ export async function GET(request: NextRequest, ctx: RouteContext<'/api/collecti
 
   // The tags go through the same reader the page's URL does — the same grammar and the
   // same cap — rather than being trusted as a list.
-  const tags = readCollectionTags({ tags: search.get('tags') ?? '' })
+  const filter = readCollectionTags(Object.fromEntries(search))
   return Response.json(
-    await listCollectionPosts(collectionId, { after, perPage: COLLECTION_PAGE_SIZE, tags }),
+    await listCollectionPosts(collectionId, { after, perPage: COLLECTION_PAGE_SIZE, ...filter }),
   )
 }

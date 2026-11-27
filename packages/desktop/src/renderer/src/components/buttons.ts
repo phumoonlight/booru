@@ -138,11 +138,15 @@ export const pillToggle = (active: boolean, lit: 'red' | 'blue'): string =>
  * and a tag is one word among several, lit in accent like everything else in this window
  * that says "this is on". Square like it, so the two read as the same kind of control.
  * `editing` outlines the one pill picked for a rename, which is a different question from
- * whether it is lit. Carries `aria-pressed`.
+ * whether it is lit. `'excluded'` is the filter's third position — images carrying it are
+ * hidden — drawn in the board's red and struck through rather than prefixed with a `-`.
+ * Carries `aria-pressed`.
  */
-export const tagPill = (active: boolean, editing = false): string =>
+export const tagPill = (active: boolean | 'excluded', editing = false): string =>
   `flex min-h-8 shrink-0 items-center gap-1.5 border px-3 text-sm transition-colors ${
-    active
+    active === 'excluded'
+      ? 'border-[#ff5d5f] text-[#ff5d5f] line-through hover:bg-[#ff5d5f]/10'
+      : active
       ? 'border-accent bg-accent text-background'
       : editing
         ? 'border-accent text-foreground'

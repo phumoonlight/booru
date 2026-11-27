@@ -6,15 +6,31 @@ import { Modal } from './modal'
 import { TagMark } from './tag-mark'
 import { TagEditor } from './collection-tags-editor'
 import { tagLabel } from '@common/search'
+import {
+  collectionTagState,
+  type CollectionTagFilter,
+  type CollectionTagState,
+} from '@common/collections'
+
+/** What the next press does, for the tooltip — the cycle is not something to guess at. */
+const NEXT: Record<CollectionTagState, string> = {
+  off: 'Show only images with this tag',
+  in: 'Hide images with this tag instead',
+  out: 'Stop filtering by this tag',
+}
+
+/** No pill lit. */
+const NO_FILTER: CollectionTagFilter = { tags: [], not: [] }
 
 /**
  * A shelf's own tags, above its images: a pill each, lit while it narrows the grid, and the
  * two ways the set of them changes — ➕ New tag and ✏️ Edit tags, both modals, the second a
  * list of every tag to rename, re-mark or delete (`TagEditor`).
  *
- * **A click on a pill always means one thing**: light it, and lit pills combine — two lit is
- * the images carrying both. It used to mean "pick this for editing" while ✏️ Edit tags was on,
- * which is a mode to remember and a click that answers two questions.
+ * **A click on a pill always means one thing**: move it one step through off → included →
+ * excluded → off, the website's cycle (`cycleCollectionTag`). Lit pills combine — every
+ * included tag and none of the excluded. It used to mean "pick this for editing" while ✏️
+ * Edit tags was on, which is a mode to remember and a click that answers two questions.
  *
  * A tag is made here and nowhere else. The image panel and the manage bar put a tag that
  * already exists on images; neither can coin one.
@@ -22,19 +38,25 @@ import { tagLabel } from '@common/search'
 export function TagBar({
   collectionId,
   tags,
-  active,
-  onToggle,
+  filter,
+  onCycle,
+  onClear,
   onChanged,
   onRenamed,
+  onDeleted,
 }: {
   collectionId: number
   tags: CollectionTag[]
-  active: string[]
-  onToggle: (name: string) => void
+  filter: CollectionTagFilter
+  /** One press on a pill: off → included → excluded → off (`cycleCollectionTag`). */
+  onCycle: (name: string) => void
+  onClear: () => void
   /** Anything that changes the set of tags — a new one, a delete. */
   onChanged: () => void
   /** A rename, so a lit pill stays lit under its new name. */
   onRenamed: (from: string, to: string) => void
+  /** A delete, so a lit pill does not go on filtering by a name the shelf no longer has. */
+  onDeleted: (name: string) => void
 }) {
   const [creating, setCreating] = useState(false)
   const closeCreating = useCallback(() => setCreating(false), [])
@@ -62,19 +84,28 @@ export function TagBar({
         {tags.length === 0 && (
           <span className="px-1 text-xs text-muted">No tags on this collection.</span>
         )}
-        {tags.map((tag) => (
-          <button
-            key={tag.id}
-            type="button"
-            onClick={() => onToggle(tag.name)}
-            aria-pressed={active.includes(tag.name)}
-            className={tagPill(active.includes(tag.name))}
-          >
-            <TagMark mark={tag.mark} />
-            {tagLabel(tag.name)}
-            <span className="text-xs opacity-70">{tag.post_count}</span>
+        {tags.map((tag) => {
+          const state = collectionTagState(filter, tag.name)
+          return (
+            <button
+              key={tag.id}
+              type="button"
+              onClick={() => onCycle(tag.name)}
+              aria-pressed={state === 'off' ? false : state === 'in' ? true : 'mixed'}
+              title={NEXT[state]}
+              className={tagPill(state === 'out' ? 'excluded' : state === 'in')}
+            >
+              <TagMark mark={tag.mark} />
+              {tagLabel(tag.name)}
+              <span className="text-xs opacity-70">{tag.post_count}</span>
+            </button>
+          )
+        })}
+        {filter.tags.length + filter.not.length > 0 && (
+          <button type="button" onClick={onClear} className={buttonToggle(false)}>
+            <span aria-hidden>✕</span> Clear
           </button>
-        ))}
+        )}
         <div className="ml-auto flex items-center gap-1">
           <button
             type="button"
@@ -164,7 +195,7 @@ export function TagBar({
             onChanged()
           }}
           onDeleted={(name) => {
-            if (active.includes(name)) onToggle(name)
+            onDeleted(name)
             onChanged()
           }}
         />
@@ -185,7 +216,7 @@ export function TagBar({
 export function useShelfTags(collectionId: number) {
   const [tags, setTags] = useState<CollectionTag[]>([])
   const [nonce, setNonce] = useState(0)
-  const [active, setActive] = useState<string[]>([])
+  const [filter, setFilter] = useState<CollectionTagFilter>(NO_FILTER)
 
   useEffect(() => {
     let alive = true
@@ -198,5 +229,5 @@ export function useShelfTags(collectionId: number) {
   }, [collectionId, nonce])
 
   const reload = useCallback(() => setNonce((n) => n + 1), [])
-  return { tags, active, setActive, reload }
+  return { tags, filter, setFilter, reload }
 }

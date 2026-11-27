@@ -176,8 +176,9 @@ one shelf and mean what that shelf means by them — `landscape` on two shelves 
   ever lands on an image of its own shelf.
 - **A moved image leaves its tags behind** — `moveCollectionPosts` deletes its links in the
   same transaction, since the old shelf's words mean nothing on the new one.
-- **The filter is AND** (`postHasTags`): an image is drawn when as many of the named tags
-  are on it as were named, which the pair primary key makes the same as "all of them".
+- **The filter is AND** (`postMatchesTags`): an image is drawn when as many of the included
+  tags are on it as were named, which the pair primary key makes the same as "all of them",
+  and `not exists` a link to any excluded one.
 - **No count column.** A pill's count is `count(*)` in `listCollectionTags`, for the reason
   a shelf's image count is.
 - **No tag write touches the shelf.** A tag is a word about images, the way a source is.

@@ -148,7 +148,7 @@ export async function CollectionDetail({ id }: { id: string }) {
           {tags.map((tag) => (
             <Link
               key={tag.id}
-              href={collectionHref(post.collection_id, [tag.name])}
+              href={collectionHref(post.collection_id, { tags: [tag.name] })}
               className="flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3 text-sm text-muted transition-colors hover:border-muted hover:text-foreground sm:min-h-9"
             >
               <TagMark mark={tag.mark} />

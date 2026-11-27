@@ -251,13 +251,14 @@ export type PostAppApi = {
   editCollection: (id: number, input: CollectionInput) => Promise<CollectionEdited>
   /** Refused while the shelf still holds anything — the whole rule of the feature. */
   deleteCollection: (id: number) => Promise<Outcome>
-  /** One shelf's images, newest first. `after` is the cursor; `tags` the lit pills, every
-   *  one of which an image must carry. */
+  /** One shelf's images, newest first. `after` is the cursor; `tags` the included pills,
+   *  every one of which an image must carry, and `not` the excluded, none of which it may. */
   listCollectionPosts: (options: {
     collectionId: number
     after?: number
     perPage?: number
     tags?: string[]
+    not?: string[]
   }) => Promise<CollectionPostPage>
   /** A shelf's own tags, A–Z, each with how many of its images carry it. */
   listCollectionTags: (collectionId: number) => Promise<CollectionTag[]>

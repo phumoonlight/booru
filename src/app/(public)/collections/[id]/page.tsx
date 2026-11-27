@@ -11,5 +11,5 @@ export async function generateMetadata({
 
 /** One collection's images, newest first, narrowed by whichever of its tag pills are lit. */
 export default async function Page({ params, searchParams }: PageProps<'/collections/[id]'>) {
-  return <CollectionPage id={(await params).id} tags={readCollectionTags(await searchParams)} />
+  return <CollectionPage id={(await params).id} filter={readCollectionTags(await searchParams)} />
 }
