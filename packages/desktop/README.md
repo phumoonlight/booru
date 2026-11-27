@@ -48,12 +48,17 @@ source it was built from — it is the one thing here somebody goes looking for 
 version, so without that the folder just accumulates one file per release you ever built
 and the newest is only obvious if you read the numbers.
 
-Both read the repo's own environment file and **require seven values** —
-`DATABASE_URL_APP`, `NEXT_PUBLIC_CDN_URL`, `NEXT_PUBLIC_SITE_URL` and the four `R2_*`
-(see `.env.example`). A missing one fails the build and names what is missing, rather
-than producing an installer that cannot reach anything. The website treats the site URL
-as optional because Vercel supplies a deployment URL to fall back on; nothing here does,
-and it is how a shelf or an image gets opened on the site.
+Neither reads the environment. Which board a copy talks to is an **activation key**, given
+once on the setup screen the window opens on until it has one:
+
+    npm run desktop:key
+
+reads the repo's `.env.local` and prints a key — `DATABASE_URL_APP`, `NEXT_PUBLIC_CDN_URL`,
+`NEXT_PUBLIC_SITE_URL` and the four `R2_*`, all required, sealed with a passphrase (scrypt,
+then AES-256-GCM; [`src/main/activation-key.ts`](src/main/activation-key.ts) is the format
+and both sides import it). The passphrase is typed twice with nothing echoed, generated when
+Enter is pressed on an empty line, or taken from `DESKTOP_KEY_PASSPHRASE`. Keep the key and
+the passphrase apart.
 
 `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_PURGE_TOKEN` are optional, both or neither. With them,
 🖼️ Rebuild thumbnail purges the old thumbnail's URL from Cloudflare's edge; without them it
@@ -62,15 +67,15 @@ needs Zone → Cache Purge on the CDN's zone and nothing else.
 
 `DATABASE_URL_APP` is `booru_app`, not the website's `booru_web` and not the migration
 runner's `booru_owner`: it reads and writes every row and may not create, alter or drop
-anything. That is what keeps a bundle somebody extracts the string from at "can vandalise
-the data" rather than "can drop the schema" — see `db/README.md`.
+anything. That is what keeps somebody who opens a key at "can vandalise the data" rather
+than "can drop the schema" — see `db/README.md`.
 
-Which board a copy talks to is therefore decided when it is built, not by whoever runs
-it. There is no setup screen and no login: the app opens on 🗂️ Collections, and Settings
-shows the database host and the image origin as a readout, never a credential. Earlier
-versions asked for those values on first launch and kept them in `save.json`, which put the
-board's writing credential on every machine that ran the app — a copy this version deletes
-on startup if it finds one.
+The setup screen checks the key against the database before keeping it, then stores it as
+`connection.bin` in the app's data folder, encrypted by Windows for this user on this
+machine. Settings shows the database host and the image origin, never a credential, and a
+held 🔌 Forget connection that goes back to the setup screen. Builds before the key
+compiled these values into the installer, and earlier ones kept them in `save.json` — a
+copy this version deletes on startup if it finds one.
 
 `save.json` now holds the compression preferences and nothing else, as plain readable
 text. The two sets of tag rules were in here until they moved onto the board's `tag_rules`

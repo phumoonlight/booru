@@ -34,7 +34,7 @@ function bucketClient(config: AppConfig): S3Client {
   return client
 }
 
-/** The bucket, or null if this bundle was built without one. */
+/** The bucket, or null if this copy has not been activated. */
 export function boardStore(): ObjectStore | null {
   const config = loadConfig()
   if (!config) return null

@@ -69,7 +69,7 @@ async function ensureTags(): Promise<CacheFile | null> {
 
   const fill = (async () => {
     const db = boardDb()
-    // An unconfigured bundle has nothing to read with, and an empty cache would then be
+    // A copy not yet activated has nothing to read with, and an empty cache would then be
     // written over a good one. The stale copy stands.
     if (!db) return memory ?? null
 

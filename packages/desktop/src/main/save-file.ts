@@ -9,8 +9,8 @@ import { app } from 'electron'
  * It was three files sealed with Electron's `safeStorage` (DPAPI / Keychain /
  * libsecret). That is gone by choice: a sealed file cannot be inspected, hand-edited or
  * copied to another machine, and a key that the OS can no longer produce takes the
- * settings with it. There is now nothing secret in here at all — the service-role key
- * lives in the bundle, and the session token and remembered password went with the
+ * settings with it. There is now nothing secret in here at all — the connection is
+ * `connection.bin`, sealed by the OS (`main/config.ts`), and the session token and remembered password went with the
  * login. It is still written 0600, which costs nothing.
  *
  * One section now: the compression preferences.

@@ -9,7 +9,7 @@ managed in the desktop app; nothing on the website reads it.
 
 **The website is read-only.** It has no accounts and makes one write — the view counter.
 Everything that changes the board is the desktop app's, which holds a writing database
-login and a bucket key compiled into its own bundle. That single fact explains most of
+login and a bucket key from its activation key (`npm run desktop:key`). That single fact explains most of
 the shape below.
 
 ## Three programs

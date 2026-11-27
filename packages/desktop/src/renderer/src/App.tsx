@@ -4,20 +4,18 @@ import { Collections } from './components/collections'
 import { Logs } from './components/logs'
 import { Notices } from './components/notices'
 import { Settings } from './components/settings'
+import { Setup } from './components/setup'
 import { TagIndex } from './components/tag-index'
 import type { AppStatus } from '../../shared/api'
 
 /**
  * Six screens, five of them in the header — Tags is kept but no longer offered. There is no
- * login and no setup step: which board this build talks to was decided when it was built
- * and compiled in (`main/config.ts`), and the board itself has no accounts — this app writes
- * with the login in its own bundle, which is why it is the only thing that can. The window
- * opens on the shelves.
+ * login: the board has no accounts, and this app writes with the login its activation key
+ * carries (`main/config.ts`), which is why it is the only thing that can. Until it has one,
+ * the window is the setup screen and nothing else; after, it opens on the shelves.
  *
- * Settings is forced open in one case only: a bundle built without those values, which
- * the build itself refuses to produce. About is the other exception to the screen order —
- * it answers "what am I running", a fair question of a copy that cannot reach its board
- * at all.
+ * About is the exception to the screen order — it answers "what am I running", a fair
+ * question of a copy that cannot reach its board at all.
  *
  * There was an Upload screen, a Browse screen and a board switch in the header, for the
  * gallery and the generated images. Both boards were moved onto shelves (0012), and with
@@ -65,14 +63,24 @@ export function App() {
       active ? `text-foreground ${ACTIVE_BAR}` : 'text-muted hover:text-foreground'
     }`
 
-  // Settings is forced open only when the build carries no project — it is the screen
-  // that says so.
+  if (!status.configured) {
+    return (
+      <Setup
+        status={status}
+        onActivated={() => {
+          setView('collections')
+          void refresh()
+        }}
+      />
+    )
+  }
+
   const screen =
     view === 'about' ? (
       <About status={status} />
-    ) : !status.configured || view === 'settings' ? (
-      // `onChanged` refreshes the status the compression rows are seeded from; nothing
-      // on this screen can change which board the app talks to.
+    ) : view === 'settings' ? (
+      // `onChanged` refreshes the status — the compression rows are seeded from it, and
+      // forgetting the connection there lands back on the setup screen through it.
       <Settings status={status} onChanged={() => void refresh()} />
     ) : view === 'collections' ? (
       <Collections siteUrl={status.siteUrl} />
@@ -96,23 +104,18 @@ export function App() {
           of putting things on that site, and the site is the thing it belongs to. Never
           drawn active: it opens in the browser, so a tab bar under it would claim you were
           somewhere this window cannot be. `/posts` is the website's newest images across
-          every shelf. An empty slot when the build carries no site URL, rather than a dead
-          heading.
+          every shelf.
         */}
         <div className="flex min-w-0 items-center gap-3">
-          {status.siteUrl ? (
-            <button
-              type="button"
-              onClick={() => void window.api.openExternal(`${status.siteUrl}/posts`)}
-              title="Open the site in your browser"
-              className="flex items-center gap-1.5 text-sm font-bold tracking-tight text-muted transition-colors hover:text-foreground"
-            >
-              <span aria-hidden>🖼️</span>
-              Open site
-            </button>
-          ) : (
-            <span />
-          )}
+          <button
+            type="button"
+            onClick={() => void window.api.openExternal(`${status.siteUrl}/posts`)}
+            title="Open the site in your browser"
+            className="flex items-center gap-1.5 text-sm font-bold tracking-tight text-muted transition-colors hover:text-foreground"
+          >
+            <span aria-hidden>🖼️</span>
+            Open site
+          </button>
         </div>
         <div className="flex items-center gap-2">
           {/* The shelves lead the row: they are what the website shows, and the only images
@@ -141,7 +144,7 @@ export function App() {
           <button
             type="button"
             onClick={go('settings')}
-            className={navClass(view === 'settings' || !status.configured)}
+            className={navClass(view === 'settings')}
           >
             <span aria-hidden>⚙️</span>
             Settings

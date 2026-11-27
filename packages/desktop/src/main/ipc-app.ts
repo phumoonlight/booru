@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { DESKTOP_UPLOAD_LIMITS } from './limits'
 import { CPU_COUNT, DEFAULT_ENCODE_PRIORITY, DEFAULT_ENCODE_THREADS } from './cpu'
 import { loadConfig, revealSaveFile } from './config'
+import { activate, deactivate } from './activation'
 import { loadPreferences, savePreferences } from './preferences'
 import { listBrowsers, openUrl } from './browser'
 import { exportSave, importSave } from './transfer'
@@ -52,8 +53,8 @@ export function registerAppIpc(): void {
       siteUrl: config?.siteUrl ?? '',
       // The host, never the connection string — that carries a password, and the settings
       // screen is a readout somebody might screenshot. `URL.parse` returns null on
-      // anything it cannot read, which for a value this build refused to be without means
-      // a string shaped like no URL at all; showing nothing beats showing half of it.
+      // anything it cannot read, which for a value the key was checked for means a string
+      // shaped like no URL at all; showing nothing beats showing half of it.
       databaseHost: config ? (URL.parse(config.databaseUrl)?.hostname ?? '') : '',
       cdnUrl: config?.cdnUrl ?? '',
       // Read here rather than baked into the bundle: the renderer has no `process`, and
@@ -86,6 +87,21 @@ export function registerAppIpc(): void {
    * image, not the next launch, except raising the priority again on a POSIX host, which
    * `main/cpu.ts` explains.
    */
+  /**
+   * The setup screen: an activation key and its passphrase in, and the connection kept —
+   * `main/activation.ts`. Bounded here only so a pasted novel does not cross the bridge.
+   */
+  ipcMain.handle('app:activate', async (_event, key: unknown, passphrase: unknown) => {
+    const parsed = z
+      .tuple([z.string().min(1).max(20_000), z.string().min(1).max(1_000)])
+      .safeParse([key, passphrase])
+    if (!parsed.success) return { ok: false as const, error: 'Paste a key and its passphrase.' }
+    return activate(...parsed.data)
+  })
+
+  /** Forgets this machine's connection; the window goes back to the setup screen. */
+  ipcMain.handle('app:deactivate', async (): Promise<void> => deactivate())
+
   ipcMain.handle(
     'app:save-preferences',
     async (_event, raw: unknown): Promise<PreferencesInput> => {

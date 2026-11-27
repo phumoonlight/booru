@@ -3,8 +3,8 @@ import type { DbPool } from '@common/db'
 import { loadConfig, type AppConfig } from './config'
 
 /**
- * The app's one connection to the board: `booru_app`, from the connection string
- * compiled into this bundle.
+ * The app's one connection to the board: `booru_app`, from the connection string in this
+ * copy's activation key (`main/config.ts`).
  *
  * There used to be a Supabase client here, holding a service-role key, and before that
  * two clients with a login in front of them. The trust model has not changed — possession
@@ -20,25 +20,24 @@ import { loadConfig, type AppConfig } from './config'
  * anything. That keeps a leaked build at "someone can vandalise the data" — unavoidable,
  * the app has to write — rather than at "someone can delete the board".
  *
- * When this app is ever shared with anyone, the compiled-in credential stops being
- * tenable: one string, held by several people, revocable only by breaking it for all of
- * them. The upgrade is small *because* of the role split — a role per person with the
- * same grants, and the string moved out of the bundle and into the settings screen, which
- * held keys before the accounts came out. See db/README.md.
+ * When this app is ever shared with anyone, one credential stops being tenable: one string,
+ * held by several people, revocable only by breaking it for all of them. The upgrade is
+ * small *because* of the role split and the activation key — a role per person with the
+ * same grants, and a key per person carrying it. See db/README.md.
  */
 
 let pool: DbPool | null = null
 let builtFor: AppConfig | null = null
 
-/** The board's pool, or null if this bundle was built without a project. */
+/** The board's pool, or null if this copy has not been activated. */
 export function boardDb(): DbPool | null {
   const config = loadConfig()
   if (!config) return null
 
-  // The config is compiled in and cannot change while the window is open, so this is
-  // built once. The comparison stays because a pool caches the URL it was made with, and
-  // nothing here should quietly outlive the value behind it.
+  // Rebuilt when the setup screen takes a new key: a pool caches the URL it was made with,
+  // and nothing here should quietly outlive the value behind it.
   if (!pool || builtFor !== config) {
+    void pool?.end({ timeout: 5 })
     pool = postgres(config.databaseUrl, {
       // A desktop app is one person doing one thing at a time; the upload path is the
       // only place two statements are ever in flight, and even that is a transaction on

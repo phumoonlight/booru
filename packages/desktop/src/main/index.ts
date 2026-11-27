@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { app, BrowserWindow } from 'electron'
 import { registerIpc } from './ipc'
 import { cleanupDownloads } from './download'
-import { dropStoredConfig, dropStoredLogin, dropStoredRules } from './config'
+import { dropStoredConfig, dropStoredLogin, dropStoredRules, loadStoredConfig } from './config'
 import { configureDns } from './dns'
 import { dropCache } from './app-cache'
 import { openUrl } from './browser'
@@ -106,8 +106,10 @@ void app.whenReady().then(() => {
   // given, and being a good neighbour is not something to switch on after the first
   // image has already pinned the machine (`main/cpu.ts`).
   applyPreferences(loadPreferences())
-  // An older version kept the project's keys in the save file. This build reads them
-  // from its own bundle, so that copy is deleted rather than left lying about.
+  // The activation key's values, decrypted — `safeStorage` cannot open them before ready.
+  loadStoredConfig()
+  // An older version kept the project's keys in the save file in plain text; that copy is
+  // deleted rather than left lying about.
   dropStoredConfig()
   dropStoredLogin()
   // And the tag rules, which are rows on the board now — see `dropStoredRules`.

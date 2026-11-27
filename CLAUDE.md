@@ -9,8 +9,8 @@ board-wide tag vocabulary is kept for a later use — a shelf's tags are separat
 
 **The website is read-only and has no accounts.** Everything that changes the board —
 naming and filling shelves, moving and deleting images, the tag vocabulary — happens in
-the desktop app, which writes with a Postgres login and a bucket
-key compiled into its own bundle. Most of the shape below follows from that one fact.
+the desktop app, which writes with a Postgres login and a bucket key carried by its
+activation key. Most of the shape below follows from that one fact.
 
 | | | |
 |---|---|---|
@@ -42,7 +42,8 @@ essay either — answer it, then offer the detail rather than supplying it.
 | `npm run dev` / `build` / `lint` | the only verification the repo has — there is no test runner |
 | `npm run typecheck -w desktop` | the only check the Electron app has; the root `tsc` covers `src/` and `packages/common`, not the desktop |
 | `npm run db:push` / `db:list` | apply pending migrations, after naming them and the board and asking / say what is applied. `scripts/migrate.mjs`, as `booru_owner` |
-| `npm run desktop:dev` / `desktop:package` | window, or installer. Both need the seven env values |
+| `npm run desktop:dev` / `desktop:package` | window, or installer. Neither reads the environment |
+| `npm run desktop:key` | the activation key the desktop asks for on first start — the env values, sealed with a passphrase |
 | `npm run bench:avif` | sweeps AVIF `effort` through both encoders over `tests/bench/example.jpg` |
 
 `tests/` is not a suite and there is no runner — it is the AVIF bench and its sample
@@ -336,8 +337,8 @@ It imports `packages/common` and reaches into `src/` not at all.
 - The renderer has no keys, no Node and no network. Every capability is one
   `ipcMain.handle`, registered from `src/main/ipc.ts` (one `ipc-*.ts` per area — app,
   files, tags, collections); the file's bytes are read on the main side.
-- **Two handles, both compiled in.** `main/db.ts` is the board's pool as `booru_app` —
-  reads and writes every row, owns nothing, so a string extracted from a bundle can
+- **Two handles, both from the activation key.** `main/db.ts` is the board's pool as
+  `booru_app` — reads and writes every row, owns nothing, so a string taken from a key can
   vandalise the data and cannot drop a table. `main/r2.ts` is the bucket, and the only
   implementation of `ObjectStore`. Neither signs in to anything.
 - **Its limits are its own** (`main/limits.ts`, 50MB / 100MP) and now the only ones.
@@ -348,23 +349,33 @@ It imports `packages/common` and reaches into `src/` not at all.
 
 **Configuration**
 
-- **Which board it talks to is compiled in, not typed in.** `electron.vite.config.ts`
-  reads the repo's environment file at build time and `define`s seven values into the main
-  bundle — `DATABASE_URL_APP`, `NEXT_PUBLIC_CDN_URL`, `NEXT_PUBLIC_SITE_URL` and the four
-  `R2_*` — all **required**, the build throwing with the missing names rather than
-  shipping an installer that reaches nothing. `DATABASE_URL_APP` and not `DATABASE_URL`,
-  because those are two accounts with different powers and compiling in the read-only one
-  would fail on the first upload rather than here. Two more are **optional, both or neither**
-  — `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_PURGE_TOKEN` — and let 🖼️ Rebuild thumbnail purge
-  the old thumbnail from Cloudflare's edge (`main/cdn-purge.ts`), the one write that
-  replaces an object under a URL already served. Browsers holding it keep it. The site URL
-  is optional for the website (Vercel supplies a fallback) and not here: it is how a shelf or an image gets
-  opened on the site. `main/config.ts` reads `__BUILD_ENV__` and nothing else; only the
-  main bundle gets the `define`, so no credential is compiled into a file the window loads.
+- **Which board it talks to is an activation key, given once.** `npm run desktop:key`
+  (`scripts/desktop-key.mts`) reads `.env.local` and seals the values with a passphrase into
+  one line — `pubooru1.<salt>.<nonce>.<sealed>`, scrypt then AES-256-GCM, the format in
+  `main/activation-key.ts`, which both sides import so they cannot disagree. Seven are
+  **required** — `DATABASE_URL_APP`, `NEXT_PUBLIC_CDN_URL`, `NEXT_PUBLIC_SITE_URL` and the
+  four `R2_*` — and the script refuses without them. `DATABASE_URL_APP` and not
+  `DATABASE_URL`, because those are two accounts with different powers and a key carrying
+  the read-only one would fail on the first upload rather than here. Two more are
+  **optional, both or neither** — `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_PURGE_TOKEN` — and let
+  🖼️ Rebuild thumbnail purge the old thumbnail from Cloudflare's edge (`main/cdn-purge.ts`),
+  the one write that replaces an object under a URL already served. Browsers holding it keep
+  it. The site URL is optional for the website (Vercel supplies a fallback) and not here: it
+  is how a shelf or an image gets opened on the site.
+- **Until it has one, the window is the setup screen** (`setup.tsx`) and nothing else: a key
+  and its passphrase, opened in main (`main/activation.ts`), **checked with a `select 1`
+  against the board before it is kept**, and stored as `connection.bin` in `userData`,
+  sealed by `safeStorage` (DPAPI) — readable by this Windows user on this machine and noise
+  anywhere else. Settings shows the hosts and a held 🔌 Forget connection, which returns to
+  the setup screen. Taking or forgetting a key drops the shelf and tag caches; the pools
+  rebuild on the next use. It replaced compiling the values into the main bundle with a
+  `define`, which made every installer a plain-text copy of the board's writing credential
+  and a build *for* one board. The renderer still never sees a credential.
 - **The settings readout shows the database *host*, never its URL.** A connection string
   carries a password where the Supabase project URL it replaced carried nothing, and this
   is a screen somebody might screenshot.
-- **`save.json` holds the preferences and nothing else** (`main/save-file.ts`), and the
+- **`save.json` holds the preferences and nothing else** (`main/save-file.ts`; the
+  connection is `connection.bin`, never exported), and the
   settings screen can **write it out and read it back** (`main/transfer.ts`). Export is a
   byte copy — it is meant to be the file. Import is section by section, so it can only
   produce a file this build could have written, and a section the file lacks is left alone

@@ -6,7 +6,8 @@ import {
   type EncodePriority,
   type PreferencesInput,
 } from '../../../shared/api'
-import { BUTTON_SM } from './buttons'
+import { BUTTON_SM, DANGER_ON_SURFACE } from './buttons'
+import { HoldButton } from './hold-button'
 import { Choice, Field, Readout } from './settings-rows'
 import { SiteSwitch } from './settings-site'
 
@@ -24,15 +25,11 @@ const PRIORITIES: { value: EncodePriority; label: string }[] = [
 /**
  * Four things, and only three of them are settings.
  *
- * **Connection** is a readout. Which board this copy uploads to was decided when it was
- * built — the project URL, both keys and the site address are compiled into the bundle
- * from the repo's environment file, and the build refuses to produce an installer
- * without all four (`electron.vite.config.ts`). It used to be four boxes typed in on
- * first launch, which meant every machine running the app kept a service-role key in a
- * file the app itself wrote, and the only way to know which project a copy pointed at
- * was to come here and read it. Now a build *is* the answer, and this panel says so.
- * The keys are not shown: they are not editable, and a value nobody can act on is worth
- * less than the risk of it being on screen.
+ * **Connection** is a readout and one way out. Which board this copy uploads to is the
+ * activation key it was given on the setup screen, kept encrypted by the OS. The hosts are
+ * shown; the login and the bucket keys are not — a value nobody can act on is worth less
+ * than the risk of it being on screen. Forgetting the connection is held, not clicked: it
+ * puts the window back on the setup screen, and the key and passphrase are needed again.
  *
  * **Compression** is the real settings, and they are about this machine rather than the
  * board: how many cores an upload may take and how hard it argues for them.
@@ -132,33 +129,31 @@ export function Settings({ status, onChanged }: { status: AppStatus; onChanged: 
             Connection
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Set when this copy was built, and not editable here. To point at another board, build
-            the app again with that project&rsquo;s values in the repo&rsquo;s environment file.
+            From this copy&rsquo;s activation key. To point at another board, forget this one and
+            activate with that board&rsquo;s key.
           </p>
         </div>
 
-        {status.configured ? (
-          <>
-            {/* The host, not the connection string: that one carries a password now,
-                where the project URL it replaced carried nothing. Main sends only the
-                hostname, so there is nothing here to redact. */}
-            <Readout label="Database" value={status.databaseHost} />
-            <Readout label="Images" value={status.cdnUrl} />
-            <Readout label="Site" value={status.siteUrl} />
-            <p className="text-xs text-muted">
-              The database login and the bucket keys are compiled in with these. They are not shown,
-              and nothing writes them to disk.
-            </p>
-          </>
-        ) : (
-          // The build refuses to produce this, so it is a bundle put together some other
-          // way — worth a sentence that says what is wrong rather than a connection error
-          // from the first thing that tries to use it.
-          <p className="border border-red-500/30 bg-red-500/15 px-3 py-2 text-sm text-red-400">
-            This build has no board baked into it, so there is nothing to upload to. Rebuild it with
-            DATABASE_URL_APP, NEXT_PUBLIC_CDN_URL, NEXT_PUBLIC_SITE_URL and the four R2 values set.
-          </p>
-        )}
+        {/* The host, not the connection string: that one carries a password. Main sends only
+            the hostname, so there is nothing here to redact. */}
+        <Readout label="Database" value={status.databaseHost} />
+        <Readout label="Images" value={status.cdnUrl} />
+        <Readout label="Site" value={status.siteUrl} />
+        <p className="text-xs text-muted">
+          The database login and the bucket keys came with these. They are not shown, and they are
+          kept encrypted by Windows, readable only by this user on this machine.
+        </p>
+        <div>
+          <HoldButton
+            onHold={() => void window.api.deactivate().then(onChanged)}
+            title="Hold to forget this machine's connection"
+            ms={2000}
+            fill="bg-[#ff5d5f]/30"
+            className={DANGER_ON_SURFACE}
+          >
+            <span aria-hidden>🔌</span> Forget connection
+          </HoldButton>
+        </div>
 
         {/* Everything you can do to `save.json` as a file, in one row. The folder is a
             path nobody would guess, which is the whole reason the other two exist: moving

@@ -8,8 +8,8 @@ import {
 import type { EncodePriority } from '../shared/api'
 
 /**
- * What the app remembers about *this machine*, as opposed to the board — which is
- * compiled in (`main/config.ts`) and cannot be changed from the window.
+ * What the app remembers about *this machine*, as opposed to the board — which is the
+ * activation key's (`main/config.ts`), kept apart and encrypted.
  *
  * Two of the three are about the same thing: how much of the CPU an upload is allowed to
  * take, and how hard it argues for it. `main/cpu.ts` holds what they do and the

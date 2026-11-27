@@ -21,7 +21,7 @@ import type { Outcome } from './collections'
  *
  * Thumbnails are written `immutable` for a year (`main/r2.ts`), so anything already holding
  * the old one has no reason to ask again. Cloudflare's edge is purged of it afterwards when
- * the build has a purge token (`main/cdn-purge.ts`); a browser that has it keeps it.
+ * the activation key carries a purge token (`main/cdn-purge.ts`); a browser that has it keeps it.
  */
 export async function rebuildCollectionThumbnail(id: number): Promise<Outcome> {
   const db = boardDb()

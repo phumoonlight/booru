@@ -11,6 +11,8 @@ import type { LogEntry, PostAppApi, PreferencesInput } from '../shared/api'
  */
 const api: PostAppApi = {
   getStatus: () => ipcRenderer.invoke('app:status'),
+  activate: (key, passphrase) => ipcRenderer.invoke('app:activate', key, passphrase),
+  deactivate: () => ipcRenderer.invoke('app:deactivate'),
   savePreferences: (preferences: PreferencesInput) =>
     ipcRenderer.invoke('app:save-preferences', preferences),
   chooseFiles: () => ipcRenderer.invoke('files:choose'),

@@ -20,7 +20,7 @@ import { savePath } from './save-file'
  * had them still imports; those two sections are simply not read.
  *
  * Two buttons on the settings screen instead. Nothing in the file is secret — the
- * service-role key is compiled into the bundle, not stored — so an export is safe to put
+ * connection is `connection.bin`, which is not exported — so an export is safe to put
  * anywhere, and that is worth saying out loud since a file called "settings" from an app
  * that writes to a database sounds like it should not be.
  */

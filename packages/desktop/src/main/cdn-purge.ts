@@ -16,7 +16,7 @@ export async function purgeCdnUrls(
   urls: string[]
 ): Promise<{ ok: true; purged: boolean } | { ok: false; error: string }> {
   const purge = loadConfig()?.purge
-  // Not configured is not a failure: the build was allowed to go without it.
+  // Not configured is not a failure: an activation key may go without it.
   if (!purge) return { ok: true, purged: false }
 
   try {

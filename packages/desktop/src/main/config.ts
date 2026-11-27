@@ -1,83 +1,89 @@
-import { existsSync } from 'node:fs'
-import { app, shell } from 'electron'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { app, safeStorage, shell } from 'electron'
 import { imageUrl } from '@common/storage'
+import { configProblem, type AppConfig } from './activation-key'
 import { clearSection, readSection, savePath } from './save-file'
 
+export type { AppConfig } from './activation-key'
+
 /**
- * Which board this build talks to — the database, the bucket, and the site a finished
- * post is opened on. Read from the repo's environment file at build time and compiled
- * into this bundle by `electron.vite.config.ts`, which refuses to build without every
- * one of them.
+ * Which board this copy talks to — the database, the bucket, and the site a shelf is opened
+ * on. Given to the app as an activation key on the setup screen (`main/activation.ts`), and
+ * kept here between launches.
  *
- * They used to be typed into a settings screen on first launch and kept in `save.json`.
- * Two things were wrong with that. The credential that can write the whole board ended
- * up in a plain file on every machine that ran the app, written by the app itself. And
- * an installer was board-agnostic, so the only way to know what a copy pointed at was to
- * open its settings. A build is now made *for* a board, and the app asks for nothing.
+ * **Kept encrypted by the OS, not in `save.json`.** `connection.bin` in `userData` is the
+ * values sealed with `safeStorage` — DPAPI on Windows, so the file opens only for the same
+ * Windows user on the same machine. Copied anywhere else it is noise, which is what lets
+ * `save.json` stay plain, exportable text with nothing secret in it.
  *
- * There is no read-only credential here beside the writing one. There was — an anon key
- * next to a service-role key — but the board has no anon role any more and the reads and
- * the writes go down the same connection, so a second one would be a key held for the
- * sake of symmetry.
+ * Before this the values were compiled into the bundle at build time. That made an installer
+ * a copy of the board's writing credential in plain text, and a build *for* one board; an
+ * installer is now the same for everyone and asks once.
+ *
+ * There is no read-only credential beside the writing one: the reads and the writes go down
+ * the same connection, so a second would be a key held for the sake of symmetry.
  */
-export type AppConfig = {
-  /** `booru_app` — reads and writes every row, owns nothing. See `main/db.ts`. */
-  databaseUrl: string
-  /** The bucket's public origin, for building an image URL. No credential in it. */
-  cdnUrl: string
-  /** Where a finished post can be opened. */
-  siteUrl: string
-  /** Writing to the bucket — `main/r2.ts`, and the only secret here besides the database. */
-  r2: {
-    accountId: string
-    accessKeyId: string
-    secretAccessKey: string
-    bucket: string
+
+const FILE = 'connection.bin'
+
+function connectionPath(): string {
+  return join(app.getPath('userData'), FILE)
+}
+
+/** Undefined until `loadStoredConfig` has run; null once it has and found nothing usable. */
+let current: AppConfig | null | undefined
+
+/**
+ * Reads `connection.bin`, after `app.whenReady()` — `safeStorage` cannot decrypt before it.
+ * A file that will not open or parse counts as none: the window asks for a key again rather
+ * than failing, which is also what happens after a Windows profile is reset.
+ */
+export function loadStoredConfig(): void {
+  current = null
+  const path = connectionPath()
+  if (!existsSync(path)) return
+  try {
+    const config: unknown = JSON.parse(safeStorage.decryptString(readFileSync(path)))
+    if (configProblem(config) === null) current = config as AppConfig
+  } catch (error) {
+    console.error('Could not open the stored connection:', error)
   }
-  /** Purging the CDN's cache of one URL — `main/cdn-purge.ts`. Null when the build had none,
-   *  which is allowed: a rebuilt thumbnail is then left for the edge to evict. */
-  purge: { zoneId: string; token: string } | null
 }
 
-/** Replaced at build time by `define`. Nothing else in the app may read it. */
-declare const __BUILD_ENV__: AppConfig
-
-/**
- * The same test `isDatabaseConfigured()` makes on the web. The build already refuses
- * placeholders and blanks, so this only catches a bundle built some other way — but a
- * window saying it is not set up beats one that fails inside a connection attempt.
- */
-function isUsable(config: AppConfig): boolean {
-  return Boolean(
-    config.databaseUrl &&
-      config.cdnUrl &&
-      config.siteUrl &&
-      config.r2?.accountId &&
-      config.r2?.accessKeyId &&
-      config.r2?.secretAccessKey &&
-      config.r2?.bucket
-  )
-}
-
-const compiled: AppConfig | null =
-  typeof __BUILD_ENV__ === 'object' && __BUILD_ENV__ !== null && isUsable(__BUILD_ENV__)
-    ? __BUILD_ENV__
-    : null
-
+/** The board's values, or null when this copy has not been activated. */
 export function loadConfig(): AppConfig | null {
-  return compiled
+  return current ?? null
 }
 
 /**
- * The settings screen used to write a `config` section here, service-role key and all.
- * Nothing reads it any more, so it is dropped on the way past rather than left on disk:
- * an unused copy of a credential that can write the whole board is a liability the app
- * itself created, and whoever upgrades never thinks to go looking for it.
+ * Saves a connection the setup screen has opened and checked, or forgets it with null. The
+ * pools in `main/db.ts` and `main/r2.ts` notice the new object and rebuild on their next use.
+ */
+export function storeConfig(config: AppConfig | null): void {
+  const path = connectionPath()
+  if (config === null) {
+    rmSync(path, { force: true })
+    current = null
+    return
+  }
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error('This machine has no OS encryption to keep the connection in.')
+  }
+  writeFileSync(path, safeStorage.encryptString(JSON.stringify(config)))
+  current = config
+}
+
+/**
+ * Builds before the activation key kept the values in the bundle, and before that a settings
+ * screen wrote a `config` section here, service-role key and all. Nothing reads it, so it is
+ * dropped on the way past rather than left on disk: an unused copy of a credential that can
+ * write the whole board is a liability the app itself created.
  */
 export function dropStoredConfig(): void {
   if (readSection('config')) {
     clearSection('config')
-    console.info('Removed the stored connection settings — the build supplies them now.')
+    console.info('Removed the old plain-text connection settings.')
   }
 }
 
@@ -119,7 +125,7 @@ export function dropStoredRules(): void {
 /**
  * Shows `save.json` in the OS file manager — the answer to "where did that actually
  * go", which is otherwise a path nobody would guess. It holds the
- * compression preferences now; the keys are in the bundle, not in there.
+ * preferences; the connection is `connection.bin` beside it, encrypted.
  *
  * Falls back to the folder when there is no file yet, which is the case until something
  * has been saved once.
@@ -131,7 +137,7 @@ export function revealSaveFile(): void {
 }
 
 /**
- * The public URL of a stored image, built from this bundle's own base.
+ * The public URL of a stored image, built from this copy's own base.
  *
  * There was an `exportConfigToEnv` here that set `NEXT_PUBLIC_SUPABASE_URL` on the
  * process at startup, because `@common/storage` read it to build the same URL. That was

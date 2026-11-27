@@ -62,14 +62,12 @@ export type TransferResult =
 
 export type AppStatus = {
   /**
-   * False only if this build was made without the board's values, which the build itself
-   * refuses to do — the desktop equivalent of `isDatabaseConfigured()` gating the web's
-   * `<SetupNotice />`, kept so a broken bundle explains itself instead of failing inside
-   * a connection attempt.
+   * False until this copy has been given an activation key — the window is then the setup
+   * screen and nothing else, since no other screen can do anything without a board.
    */
   configured: boolean
-  /** The website, where a shelf or an image can be opened. Compiled in, and shown on the
-   *  settings screen. */
+  /** The website, where a shelf or an image can be opened. From the activation key, and
+   *  shown on the settings screen. */
   siteUrl: string
   /**
    * The database's **host**, not its URL. The settings screen answers "which board is
@@ -163,6 +161,10 @@ export type LogEntry = {
 
 export type PostAppApi = {
   getStatus: () => Promise<AppStatus>
+  /** Opens an activation key with its passphrase, checks it against the board and keeps it. */
+  activate: (key: string, passphrase: string) => Promise<Outcome>
+  /** Forgets this machine's connection. */
+  deactivate: () => Promise<void>
   /** Writes and applies the compression preferences, answering with what was stored. */
   savePreferences: (preferences: PreferencesInput) => Promise<PreferencesInput>
   /** Opens the OS picker. Returns the paths chosen, empty if cancelled. */

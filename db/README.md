@@ -50,7 +50,7 @@ branch for testing: roles made after the branch point exist on one side of it.
 | role | held by | may |
 |---|---|---|
 | `neondb_owner` | the environment file, the migration runner only | everything, DDL included |
-| `booru_app` | compiled into the desktop bundle | read and write every row; **no** create, alter or drop |
+| `booru_app` | the desktop app's activation key | read and write every row; **no** create, alter or drop |
 | `booru_web` | Vercel | read the shelves, the tag tables and `site_settings`; `update (view_count) on collection_posts`, and nothing else |
 
 The reasoning is in `migrations/0001_baseline.sql`. The short version: a Postgres login

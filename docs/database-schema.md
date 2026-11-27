@@ -38,7 +38,7 @@ the *website* is doing — today the maintenance switch and its notice, written 
 app and read on every visit that isn't answered from the site's ten-minute hold. Adding a
 setting to it is an insert, not a migration. There is no `profiles` table: the board has no
 accounts. Every write is made by the desktop app (`packages/desktop`) as `booru_app`, from a
-connection string compiled into its own bundle; the website connects as `booru_web` and only
+connection string carried by its activation key; the website connects as `booru_web` and only
 reads — and it reads `collections`, `collection_posts` and `site_settings`. It still holds
 `select` on the four vocabulary tables and uses none of it.
 
@@ -383,7 +383,7 @@ key any more, so the boundary is drawn where Postgres draws boundaries:
 | role | held by | may |
 | --- | --- | --- |
 | `booru_owner` | the environment file, the migration runner only | everything, DDL included |
-| `booru_app` | compiled into the desktop bundle | `select, insert, update, delete` on the eight content tables, `select, insert, update` on `site_settings`; **no** create, alter or drop |
+| `booru_app` | the desktop app's activation key | `select, insert, update, delete` on the eight content tables, `select, insert, update` on `site_settings`; **no** create, alter or drop |
 | `booru_web` | Vercel | `select` on the eight content tables and `site_settings`; `update (view_count)` on `collection_posts`; nothing else |
 
 The eight content tables are `app_tables` in `db/grants.sql`: `tags`, `tag_rules`,
