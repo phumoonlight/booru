@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { app, net } from 'electron'
 import { MAX_FILE_SIZE, MAX_FILE_SIZE_LABEL } from './limits'
 import { stageFiles } from './staging'
-import type { StageOutcome, StageTarget } from '../shared/api'
+import type { StageOutcome } from '../shared/api'
 
 /**
  * Images dragged in from a web browser.
@@ -194,7 +194,7 @@ function fileNameFor(url: URL, contentType: string): string {
   return known ? base : base + (EXT_FOR_TYPE[contentType] ?? '.img')
 }
 
-async function downloadOne(address: string, target: StageTarget): Promise<StageOutcome> {
+async function downloadOne(address: string): Promise<StageOutcome> {
   let url: URL
   try {
     url = new URL(address)
@@ -269,18 +269,15 @@ async function downloadOne(address: string, target: StageTarget): Promise<StageO
     return { ok: false, path: address, name, error: 'Could not save the download' }
   }
 
-  const [staged] = await stageFiles([file], target)
+  const [staged] = await stageFiles([file])
   return staged
 }
 
 /** Downloads each address and stages what came back. Sequential, like `stageFiles`. */
-export async function downloadImages(
-  addresses: string[],
-  target: StageTarget
-): Promise<StageOutcome[]> {
+export async function downloadImages(addresses: string[]): Promise<StageOutcome[]> {
   const outcomes: StageOutcome[] = []
   for (const address of addresses) {
-    outcomes.push(await downloadOne(address, target))
+    outcomes.push(await downloadOne(address))
   }
   return outcomes
 }

@@ -27,10 +27,9 @@ where the file is.
 | | |
 |---|---|
 | `collections.ts` | the shelves: four table names, two object prefixes, the hrefs, the shelf list's filter params (`collectionsHref`, `readCollectionFilter`), a shelf's tag filter (`readCollectionTags`, `toggleCollectionTag`), and what counts as a name, a mark and a tag |
-| `artists.ts` | the desktop app's artist list: three table names, two object prefixes, what counts as a name and an address |
 | `search.ts` | what is left of the `?query=` grammar: the rating scale (`RATINGS`, `asRating`, `ratingToken`, `RESTRICTED_RATINGS`) and `tagLabel` |
 | `tags.ts` | tag parsing and the charset, `TAG_CATEGORIES`, `categoryColor`, `markColor`, the form-section spacer spelling |
-| `storage.ts` | the md5-derived image paths — the collections' pair and the artists' — and the `ObjectStore` the upload writes through |
+| `storage.ts` | the md5-derived image paths — the collections' pair — and the `ObjectStore` the upload writes through |
 | `db.ts` | `Db`, the handle every function here takes, and `DbPool` for the ones that open a transaction |
 | `data/collections.ts` | the shelf list (name, rating and AI filters), one shelf's feed, the newest images across every shelf, the count, prev/next — every image read narrowed on its shelf's rating |
 | `data/collections-write.ts` | creating, editing and deleting shelves; adding, editing, moving and removing images; `touchCollection` |
@@ -40,12 +39,10 @@ where the file is.
 | `data/rules.ts` | the tag rules — implications and recommendations, ids on the table and names above it |
 | `data/form-sections.ts` | the rows the desktop tag form draws, their order, and their dependencies |
 | `data/site.ts` | `site_settings` — the maintenance switch and its notice |
-| `data/artists.ts`, `data/artists-write.ts` | the artist list, never-read first; no web caller and no web grant |
 | `imgcmp/for-post.ts` | lossy AVIF for the stored image, quality on a ramp by size, bounded to `POST_MAX_DIMENSION` |
 | `imgcmp/for-thumbnail.ts` | lossy AVIF thumbnail, inside 1024×768, no side under 360 |
 | `upload/image.ts` | `inspectImage`, `encodeImage`, `storeImage` — the half of an upload that is only about pixels |
 | `upload/pipeline.ts` | `createCollectionPostFromImage` — one image in, one shelved row out |
-| `upload/artist.ts` | `createArtistImageFromImage` — the same encode, onto an artist |
 
 `board.ts`, `data/posts.ts`, `data/search.ts` and `data/counters.ts` went with the boards
 (`db/migrations/0012_collections_only.sql`). The tag files stay because the vocabulary did,

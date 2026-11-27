@@ -17,7 +17,7 @@ the shape below.
 | | | |
 |---|---|---|
 | `src/` | the website | Next.js 16 App Router on Vercel. Renders the shelves; reads only |
-| `packages/desktop` | the uploader and manager | Electron. Uploads onto shelves, edits and deletes; manages collections, the tag vocabulary and the artist list |
+| `packages/desktop` | the uploader and manager | Electron. Uploads onto shelves, edits and deletes; manages collections and the tag vocabulary |
 | `packages/common` | what both compile | The shelf reads and writes, the rating scale, the upload pipeline, both AVIF encoders |
 
 `packages/common` is reached as `@common/*`, a tsconfig `paths` mapping with no build
@@ -35,7 +35,7 @@ React — Electron's main process compiles it. See
 | Language | TypeScript (strict) | React 19 |
 | Styling | Tailwind CSS v4 | Mobile-first, dark theme only, no component library — plain utilities against the CSS variables in `globals.css` |
 | Database | Neon Postgres, via `postgres` (porsager) | Numbered files in `db/migrations/`, applied by `scripts/migrate.mjs`. No RLS: three roles and their grants |
-| File storage | Cloudflare R2, via `@aws-sdk/client-s3` | One bucket; `collections/` and `artists/` — public-read through a custom domain. The boards' `posts/`, `thumbs/` and `generative/` are orphans |
+| File storage | Cloudflare R2, via `@aws-sdk/client-s3` | One bucket; `collections/` — public-read through a custom domain. The boards' `posts/`, `thumbs/` and `generative/`, and `artists/`, are orphans |
 | Auth | none | Removed. Possession of a desktop build is the write authorization |
 | Image processing | `sharp` | Both AVIF encoders in `@common/imgcmp/`. Only the desktop app runs them; the root `tsc` still compiles them |
 | Desktop | Electron 44 + electron-vite | Packaged for Windows with electron-builder |
@@ -56,9 +56,9 @@ booru/
 │   │   ├── collections.ts     # the shelves' tables, prefixes, hrefs and filter params
 │   │   ├── search.ts          # the rating scale (what is left of the query grammar)
 │   │   ├── tags.ts storage.ts # tag charset and colours; md5-derived paths
-│   │   ├── data/              # collections, collections-write, tags, rules, form-sections, site, artists
+│   │   ├── data/              # collections, collections-write, tags, rules, form-sections, site
 │   │   ├── imgcmp/            # for-post.ts, for-thumbnail.ts
-│   │   └── upload/            # pipeline.ts (createCollectionPostFromImage), image.ts, artist.ts
+│   │   └── upload/            # pipeline.ts (createCollectionPostFromImage), image.ts
 │   └── desktop/src/           # main / preload / renderer, plus shared/api.ts
 └── src/
     ├── app/(public)/          # page.tsx (landing), posts/, collections/, settings/
@@ -128,7 +128,7 @@ first two left when the board dropped its accounts, the rest with the boards; gi
    `updated_at` in one transaction. If the insert fails, both objects are removed.
 
 The image carries a source and nothing else: no tags, and no rating — its shelf's is the
-rating. `createArtistImageFromImage` runs the same three steps onto `artists/`.
+rating.
 
 Compression is why this is a desktop app at all: it is seconds of CPU per file, which a
 free serverless tier bills by the second and kills at ten.

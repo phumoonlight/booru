@@ -71,9 +71,8 @@ function writeFile(folder: string, path: string | null, bytes: Buffer): void {
  * The stored image at full size, as bytes and a media type. Disk, then the network, filling
  * the disk.
  *
- * `path` is the object's path under the bucket, which is the only thing that differs
- * between a shelf's image and an artist's example: the *name* is the md5 of the uploaded
- * bytes either way, so the cache is rightly shared. The bucket is public, so the fetch is a
+ * `path` is the object's path under the bucket; the cache is keyed by the *name*, the md5
+ * of the uploaded bytes. The bucket is public, so the fetch is a
  * plain GET with no key on it — the same URL the website draws. `fileExt` is the row's,
  * because the stored object is the AVIF only when it beat the uploaded bytes, and asking for
  * the wrong extension would get a 404 rather than a picture.

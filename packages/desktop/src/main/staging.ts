@@ -5,13 +5,12 @@ import { stat } from 'node:fs/promises'
 import { pipeline } from 'node:stream/promises'
 import sharp, { type Metadata } from 'sharp'
 import { findCollectionPostsByFileNames } from '@common/data/collections'
-import { findArtistImagesByFileNames } from '@common/data/artists'
 import { MAX_FILE_SIZE, MAX_FILE_SIZE_LABEL, MAX_PIXELS } from './limits'
 import { boardDb } from './db'
-import type { StageOutcome, StageTarget } from '../shared/api'
+import type { StageOutcome } from '../shared/api'
 
 /**
- * Turning a picked or dropped path into a staged file, for a shelf or an artist.
+ * Turning a picked or dropped path into a staged file, for a shelf.
  *
  * The file is already on the same machine, so everything that would otherwise fail halfway
  * through an upload is settled first: is it an image at all, is it within the limits, is
@@ -129,12 +128,12 @@ async function stageOne(path: string): Promise<StageOutcome> {
  * already spreads one decode across the thread pool, so running twenty at once would
  * only make the first row appear later.
  */
-export async function stageFiles(paths: string[], target: StageTarget): Promise<StageOutcome[]> {
+export async function stageFiles(paths: string[]): Promise<StageOutcome[]> {
   const outcomes: StageOutcome[] = []
   for (const path of paths) {
     outcomes.push(await stageOne(path))
   }
-  return markDuplicates(outcomes, target)
+  return markDuplicates(outcomes)
 }
 
 /**
@@ -147,13 +146,9 @@ export async function stageFiles(paths: string[], target: StageTarget): Promise<
  *
  * Neither question is scoped. `collection_posts.file_name` is unique across the whole
  * table, because an image lives on exactly one shelf, so the answer names the shelf as well
- * as the row — "already in Ukiyo-e studies" is the refusal somebody can act on. An artist's
- * examples are the same question again, answered with the artist's name.
+ * as the row — "already in Ukiyo-e studies" is the refusal somebody can act on.
  */
-async function markDuplicates(
-  outcomes: StageOutcome[],
-  target: StageTarget
-): Promise<StageOutcome[]> {
+async function markDuplicates(outcomes: StageOutcome[]): Promise<StageOutcome[]> {
   const staged = outcomes.filter((outcome) => outcome.ok)
   if (staged.length === 0) return outcomes
 
@@ -165,10 +160,7 @@ async function markDuplicates(
 
   let existing: Map<string, { id: number; owner: string }>
   try {
-    existing =
-      target === 'collection'
-        ? mapOwner(await findCollectionPostsByFileNames(db, names), 'collection_name')
-        : mapOwner(await findArtistImagesByFileNames(db, names), 'artist_name')
+    existing = mapOwner(await findCollectionPostsByFileNames(db, names), 'collection_name')
   } catch (error) {
     console.error('Could not check for duplicates:', error instanceof Error ? error.message : error)
     return outcomes

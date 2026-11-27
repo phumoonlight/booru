@@ -1,7 +1,7 @@
 # Pubooru Desktop (`desktop`)
 
 Everything that writes to the board, as a desktop app: the shelves the website shows, the
-artist reading list, the tag vocabulary and the site's maintenance switch. The site itself
+tag vocabulary and the site's maintenance switch. The site itself
 is read-only.
 
 ## Why it exists
@@ -17,8 +17,8 @@ Here a file may be **50MB and 100MP**, and nothing is on a clock
 ([`src/main/limits.ts`](src/main/limits.ts)).
 
 It is also the only way to change the board at all. The website holds a role that may read
-and bump a view counter, so naming a shelf, filling it, moving an image between shelves,
-keeping the artist list and editing the tags all happen here.
+and bump a view counter, so naming a shelf, filling it, moving an image between shelves
+and editing the tags all happen here.
 
 What it does not do is take the whole machine while it works. libvips spreads one encode
 across every core it can see, which on a 16-core desktop is 100% CPU for as long as a
@@ -89,7 +89,7 @@ you made for your own board. Treat the installer accordingly: anyone who has it 
 |---|---|
 | `src/main` | the process that does the work — clients, config, staging, the IPC handlers |
 | `src/preload` | the bridge; the only thing the window can reach |
-| `src/renderer` | the React window: collections, artists, tags (and their rules and sections), settings, about |
+| `src/renderer` | the React window: collections, tags (and their rules and sections), settings, about |
 | `src/shared/api.ts` | the types across the bridge, imported by all three |
 | `src/shared/implications.ts` | the implication rules' shape, and the parse main stores them through |
 | `src/shared/recommendations.ts` | the recommendation rules, same shape |
@@ -97,8 +97,6 @@ you made for your own board. Treat the installer accordingly: anyone who has it 
 | `src/main/form-sections.ts` | the rows of the tag form, their order, and what each waits for |
 | `src/main/collections.ts` | the shelves: name one, edit it, delete an empty one, add images, correct, move or remove one |
 | `src/renderer/src/components/collections.tsx` | 🗂️ Collections — the shelf list and one shelf open |
-| `src/main/artists.ts` | the artist list: name one, links, example images, mark read, delete with its images |
-| `src/renderer/src/components/artists.tsx` | 🎨 Artists — never-read first, oldest read to newest; Mark read is held, not clicked |
 
 The renderer holds no keys, no file access and no network. Every capability it has is one
 `ipcMain.handle` in [`src/main/ipc.ts`](src/main/ipc.ts) — including reading the file it

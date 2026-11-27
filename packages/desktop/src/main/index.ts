@@ -11,7 +11,7 @@ import { applyPreferences, loadPreferences } from './preferences'
 import { registerImageScheme, serveImages } from './image-protocol'
 
 /**
- * Pubooru's desktop app: the shelves, the artist list, the tag vocabulary and the site's
+ * Pubooru's desktop app: the shelves, the tag vocabulary and the site's
  * switches, as a window.
  *
  * It began as the uploader, for one reason that still holds: an upload spends most of its

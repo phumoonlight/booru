@@ -71,7 +71,7 @@ export function useStaging(collectionId: number, onUploaded: () => void) {
       if (paths.length === 0) return
       setWorking(`Reading ${paths.length} image${paths.length === 1 ? '' : 's'}…`)
       try {
-        absorb(await window.api.stageFiles(paths, 'collection'))
+        absorb(await window.api.stageFiles(paths))
       } finally {
         setWorking(null)
       }
@@ -84,7 +84,7 @@ export function useStaging(collectionId: number, onUploaded: () => void) {
       if (urls.length === 0) return
       setWorking('Downloading…')
       try {
-        absorb(await window.api.fetchImages(urls, 'collection'))
+        absorb(await window.api.fetchImages(urls))
       } finally {
         setWorking(null)
       }

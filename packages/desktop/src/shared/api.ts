@@ -6,8 +6,6 @@ import type { RuleKind, TagRules } from '@common/data/rules'
 import type { Collection, CollectionPostPage } from '@common/data/collections'
 import type { CollectionTag } from '@common/data/collection-tags'
 import type { CollectionInput } from '@common/data/collections-write'
-import type { Artist, ArtistUrl } from '@common/data/artists'
-import type { ArtistImageResult } from '@common/upload/artist'
 import type { SiteState } from '@common/data/site'
 
 /**
@@ -106,14 +104,6 @@ export type AppStatus = {
 }
 
 /**
- * What a batch of files is being staged *for*, which is the only thing the duplicate check
- * needs to know. A collection asks "is this already on any shelf", because
- * `collection_posts.file_name` is unique across the whole table; an artist's example images
- * are the same shape again — unique across every artist, so the answer names whose they are.
- */
-export type StageTarget = 'collection' | 'artist'
-
-/**
  * A file the main process has looked at: within the limits, decodable, and already
  * carrying the small preview the staging batch paints. `main/staging.ts` produces these.
  */
@@ -137,8 +127,7 @@ export type StageOutcome =
         /** The row already holding these bytes, or null — including when the board could
          *  not be reached, since that is not the same as knowing it is new. */
         duplicateOf: number | null
-        /** For a collection target, the shelf that image is on; for an artist target, the
-         *  artist. Null when there is no duplicate. */
+        /** The shelf that image is on. Null when there is no duplicate. */
         duplicateIn: string | null
       })
   | { ok: false; path: string; name: string; error: string }
@@ -178,11 +167,9 @@ export type PostAppApi = {
   savePreferences: (preferences: PreferencesInput) => Promise<PreferencesInput>
   /** Opens the OS picker. Returns the paths chosen, empty if cancelled. */
   chooseFiles: () => Promise<string[]>
-  /** `target` because staging asks "is this already up?", and where that is asked decides
-   *  the answer — see `StageTarget`. */
-  stageFiles: (paths: string[], target: StageTarget) => Promise<StageOutcome[]>
+  stageFiles: (paths: string[]) => Promise<StageOutcome[]>
   /** Downloads images dragged in from a browser, then stages them like picked files. */
-  fetchImages: (urls: string[], target: StageTarget) => Promise<StageOutcome[]>
+  fetchImages: (urls: string[]) => Promise<StageOutcome[]>
   /** Drag-and-drop hands the renderer a `File` with no path on it; this asks Electron for one. */
   pathForFile: (file: File) => string
   /** The board's tag index, A–Z — what the Tags screen paints. */
@@ -308,38 +295,6 @@ export type PostAppApi = {
   deleteCollectionPost: (id: number) => Promise<Outcome>
   /** Re-cuts the bucket's thumbnail from the stored full size and writes it over the old. */
   rebuildCollectionThumbnail: (id: number) => Promise<Outcome>
-  // ── Artists ──────────────────────────────────────────────────────────────────
-  // A reading list kept apart from everything else — not a tag, not a shelf, nowhere on
-  // the website.
-
-  /** Every artist, never-read first, then oldest read to newest. */
-  listArtists: () => Promise<Artist[]>
-  createArtist: (name: string, isAi: boolean, isFavorite: boolean) => Promise<CollectionNamed>
-  /** Into the archive or back out, answering with the stamp as stored. `read_at` stays. */
-  setArtistArchived: (
-    id: number,
-    archived: boolean
-  ) => Promise<{ ok: true; archived_at: string | null } | { ok: false; error: string }>
-  /** Moves an artist between the reading list and the favourites; their read date stays. */
-  setArtistFavorite: (id: number, isFavorite: boolean) => Promise<Outcome>
-  /** Moves an artist between the non-AI and AI lists; their read date stays. */
-  setArtistAi: (id: number, isAi: boolean) => Promise<Outcome>
-  renameArtist: (id: number, name: string) => Promise<NamedOutcome>
-  /** Stamps `read_at` with the database's `now()`, answering with the stamp as stored. */
-  markArtistRead: (
-    id: number
-  ) => Promise<{ ok: true; read_at: string } | { ok: false; error: string }>
-  /** The artist, their addresses, their examples and the examples' stored objects. */
-  deleteArtist: (id: number) => Promise<Outcome>
-  addArtistUrl: (
-    artistId: number,
-    url: string
-  ) => Promise<{ ok: true; url: ArtistUrl } | { ok: false; error: string }>
-  removeArtistUrl: (id: number) => Promise<Outcome>
-  /** One staged file onto one artist. */
-  uploadArtistImage: (artistId: number, path: string) => Promise<ArtistImageResult>
-  deleteArtistImage: (id: number) => Promise<Outcome>
-
   exportSettings: () => Promise<TransferResult>
   importSettings: () => Promise<TransferResult>
   /** Reveals `save.json` — the preferences — in the OS file manager. */
@@ -357,4 +312,3 @@ export type { UploadResult } from '@common/upload/pipeline'
 export type { Collection, CollectionPost } from '@common/data/collections'
 export type { CollectionTag } from '@common/data/collection-tags'
 export type { CollectionInput } from '@common/data/collections-write'
-export type { Artist, ArtistImage, ArtistUrl } from '@common/data/artists'

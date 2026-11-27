@@ -15,9 +15,6 @@ collection_posts ───< collection_post_tags >─── collection_tags
 tags ───< tag_rules >─── tags            (the board-wide vocabulary, kept for later — nothing reads it)
 tags >─── tag_form_sections ───< tag_form_section_deps >─── tags
 
-artists ───< artist_urls                 (the desktop app's alone — no web grant)
-artists ───< artist_images
-
 site_settings                            (what the website is doing)
 ```
 
@@ -35,9 +32,8 @@ fact about a shelf (`collections.is_ai`), and what an image's rating was is its 
 a later use rather than thrown away with the only thing that read them. Nothing joins them to
 an image today.
 
-Ten tables, no functions, no triggers. Six describe what is on the board (two of shelves,
-four of vocabulary); three are the desktop app's artist list, which the website holds no
-grant on; the last, `site_settings`, is a name and a string per setting and describes what
+Seven tables, no functions, no triggers. Six describe what is on the board (two of shelves,
+four of vocabulary); the last, `site_settings`, is a name and a string per setting and describes what
 the *website* is doing — today the maintenance switch and its notice, written by the desktop
 app and read on every visit that isn't answered from the site's ten-minute hold. Adding a
 setting to it is an insert, not a migration. There is no `profiles` table: the board has no
@@ -58,11 +54,12 @@ because the board was emptied in the same move. Everything since is a new number
 | `0004_section_sides.sql` | gives a section a `side`, so which column of the form a row is in is a fact about the row |
 | `0005_generative_posts.sql` | added the second board — `generative_posts`, `generative_post_tags`, `tags.generative_post_count`. All dropped by 0012 |
 | `0006_collections.sql` | adds `collections` and `collection_posts` |
-| `0007_artists.sql` | adds `artists`, `artist_urls` and `artist_images` |
+| `0007_artists.sql` | added `artists`, `artist_urls` and `artist_images`. All dropped by 0014 |
 | `0008_artist_ai.sql`, `0009_artist_archive.sql`, `0010_artist_favorites.sql` | `artists.is_ai`, `archived_at`, `is_favorite` |
 | `0011_collection_rating_mark.sql` | `collections.rating` and `collections.mark` |
 | `0012_collections_only.sql` | drops both boards, both link tables and both count columns; adds `collections.is_ai`; drops `collection_posts.rating` |
 | `0013_collection_tags.sql` | adds `collection_tags` and `collection_post_tags` — tags that belong to one shelf |
+| `0014_drop_artists.sql` | drops `artists`, `artist_urls` and `artist_images` — the artist list is gone; `artists/` objects are orphans |
 
 ---
 
@@ -386,8 +383,8 @@ key any more, so the boundary is drawn where Postgres draws boundaries:
 | role | held by | may |
 | --- | --- | --- |
 | `booru_owner` | the environment file, the migration runner only | everything, DDL included |
-| `booru_app` | compiled into the desktop bundle | `select, insert, update, delete` on the eight content tables and the three artist tables, `select, insert, update` on `site_settings`; **no** create, alter or drop |
-| `booru_web` | Vercel | `select` on the eight content tables and `site_settings`; `update (view_count)` on `collection_posts`; nothing on the artist tables, and nothing else |
+| `booru_app` | compiled into the desktop bundle | `select, insert, update, delete` on the eight content tables, `select, insert, update` on `site_settings`; **no** create, alter or drop |
+| `booru_web` | Vercel | `select` on the eight content tables and `site_settings`; `update (view_count)` on `collection_posts`; nothing else |
 
 The eight content tables are `app_tables` in `db/grants.sql`: `tags`, `tag_rules`,
 `tag_form_sections`, `tag_form_section_deps`, `collections`, `collection_posts`,
@@ -402,11 +399,11 @@ authorization — with one addition that matters: `booru_app` owns nothing, so a
 extracted from a bundle can vandalise the data and cannot drop a table.
 
 Images are not in the database. They are one public R2 bucket — `collections/posts/` and
-`collections/thumbs/` for the shelves, `artists/images/` and `artists/thumbs/` for the
-artist list's examples — read by URL and written only by the desktop app's bucket key. The
-boards' prefixes, `posts/`, `thumbs/`, `generative/posts/` and `generative/thumbs/`, are
-still in the bucket as orphans: `0012` reached the database, and a migration cannot reach
-the bucket.
+`collections/thumbs/` for the shelves — read by URL and written only by the desktop app's
+bucket key. The boards' prefixes, `posts/`, `thumbs/`, `generative/posts/` and
+`generative/thumbs/`, and the artist list's `artists/images/` and `artists/thumbs/`, are
+still in the bucket as orphans: `0012` and `0014` reached the database, and a migration
+cannot reach the bucket.
 
 ---
 
@@ -471,30 +468,3 @@ tag id so a rename carries them and a delete takes them. Only the desktop app re
 
 ---
 
-## `artists`, `artist_urls`, `artist_images`
-
-`db/migrations/0007_artists.sql`
-
-The desktop app's reading list: an artist, the addresses they post at, a few example
-images, and when they were last caught up on. **Separate from every other feature** — not a
-tag, not a collection — and **not on the website**: `db/grants.sql` gives `booru_web` no
-grant on any of the three, so the database refuses the read rather than a page remembering
-not to make one.
-
-| table | column | notes |
-| --- | --- | --- |
-| `artists` | `name text not null` | prose; `readArtistName` (`@common/artists`). `artists_name_key` is `unique (lower(name))` |
-| `artists` | `is_ai boolean not null default false` | AI-generated work; the desktop screen shows one kind at a time, split in TypeScript |
-| `artists` | `archived_at timestamptz` | null on the reading list; set, the artist is in the archive, ordered newest first. `markArtistRead` refuses an archived artist. Unarchiving leaves `read_at` alone |
-| `artists` | `is_favorite boolean not null default false` | on the favourites tab rather than the reading list — read and ordered the same way. `archived_at` wins while set; unarchiving returns a favourite to the favourites |
-| `artists` | `read_at timestamptz` | the whole of the list's order: `read_at asc nulls first, id asc` (`artists_read_idx`). Null is never read. No read/unread flag — how far behind you are is a date |
-| `artist_urls` | `artist_id … on delete cascade` | |
-| `artist_urls` | `url text unique not null` | normalized by `readArtistUrl`. Unique across **every** artist, so a pasted address already saved names who has it |
-| `artist_images` | `artist_id … on delete cascade` | the stored objects are removed by `removeArtist` in TypeScript, which reads the names first |
-| `artist_images` | `file_name text unique not null` | the md5, naming `artists/images/<md5>.<ext>` and `artists/thumbs/<md5>.avif`; unique across the table for the reason `collection_posts.file_name` is |
-| `artist_images` | `file_ext`, `file_size`, `width`, `height` | of the stored image, as on a collection image |
-
-**Mark as read is `read_at = now()`**, the database's clock, so two installs cannot order
-one list two ways. Uploaded images only — an example is never a link to another site's
-image, since the window cannot load one (CSP) and pixiv refuses the fetch without its own
-`Referer`.

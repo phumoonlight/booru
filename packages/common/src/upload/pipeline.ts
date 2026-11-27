@@ -45,7 +45,7 @@ export type CollectionPostMetadata = {
  *
  * The dedup check is against the whole of `collection_posts`, since an image lives on
  * exactly one shelf and the refusal can say which. The expensive parts — `inspectImage`,
- * `encodeImage`, `storeImage` — are `./image`'s, shared with an artist's examples.
+ * `encodeImage`, `storeImage` — are `./image`'s.
  */
 export async function createCollectionPostFromImage(
   db: DbPool,

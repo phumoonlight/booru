@@ -7,8 +7,7 @@ const HOLD_MS = 700
 /**
  * A button that acts only when held.
  *
- * For a control with no undo that sits where a pointer passes often — Mark as read, which
- * moves an artist from wherever you are looking to the bottom of the list, and deleting a
+ * For a control with no undo that sits where a pointer passes often — deleting a
  * collection image, which takes two stored objects with it (held for two seconds). A confirmation
  * dialog would be a second click on every single use; a hold costs a moment on every use
  * and a stray click nothing. The fill sweeping across the button is the progress, so

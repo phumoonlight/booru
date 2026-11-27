@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import { About } from './components/about'
-import { Artists } from './components/artists'
 import { Collections } from './components/collections'
 import { Logs } from './components/logs'
 import { Notices } from './components/notices'
@@ -27,7 +26,7 @@ import type { AppStatus } from '../../shared/api'
 export function App() {
   const [status, setStatus] = useState<AppStatus | null>(null)
   const [view, setView] = useState<
-    'collections' | 'artists' | 'tags' | 'logs' | 'settings' | 'about'
+    'collections' | 'tags' | 'logs' | 'settings' | 'about'
   >('collections')
 
   const refresh = useCallback(async () => {
@@ -77,8 +76,6 @@ export function App() {
       <Settings status={status} onChanged={() => void refresh()} />
     ) : view === 'collections' ? (
       <Collections siteUrl={status.siteUrl} />
-    ) : view === 'artists' ? (
-      <Artists />
     ) : view === 'logs' ? (
       <Logs />
     ) : (
@@ -128,17 +125,6 @@ export function App() {
           >
             <span aria-hidden>🗂️</span>
             Collections
-          </button>
-          {/* A reading list, not a place images are put on the site: nothing in it reaches
-              the website and nothing in it has a tag. */}
-          <button
-            type="button"
-            onClick={go('artists')}
-            title="Artists to go back to, the longest unread first"
-            className={navClass(view === 'artists')}
-          >
-            <span aria-hidden>🎨</span>
-            Artists
           </button>
           {/* No Tags item: the vocabulary, its rules and the form's rows are kept for a later
               use now that nothing carries a tag, and `TagIndex` still renders for `'tags'` —

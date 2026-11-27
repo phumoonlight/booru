@@ -8,14 +8,14 @@ own, a feed of the newest, and a page per image. It began as a booru-style tag g
 board-wide tag vocabulary is kept for a later use — a shelf's tags are separate tables. Next.js 16 App Router, Neon Postgres, Cloudflare R2, Tailwind v4, mobile-first.
 
 **The website is read-only and has no accounts.** Everything that changes the board —
-naming and filling shelves, moving and deleting images, the artist list, the tag
-vocabulary — happens in the desktop app, which writes with a Postgres login and a bucket
+naming and filling shelves, moving and deleting images, the tag vocabulary — happens in
+the desktop app, which writes with a Postgres login and a bucket
 key compiled into its own bundle. Most of the shape below follows from that one fact.
 
 | | | |
 |---|---|---|
 | `src/` | the website | Next.js on Vercel. Renders the shelves; reads only |
-| `packages/desktop` | the Electron app | Shelves, images, artists, tags |
+| `packages/desktop` | the Electron app | Shelves, images, tags |
 | `packages/common` | `@common/*` | What both compile: the collection shape, the write path, the ratings, the encoders |
 
 ## Replies
@@ -64,8 +64,8 @@ takes its number with it rather than shifting the rest.
 
 1. **Never query the database from a page or component.** Reads go RSC →
    `src/lib/data/*` → `@common/data/*`.
-2. **Never add a write to `src/`.** `booru_web` may `select` everywhere but the artist
-   tables and `update (view_count) on collection_posts`, and holds no other write grant —
+2. **Never add a write to `src/`.** `booru_web` may `select` everywhere and
+   `update (view_count) on collection_posts`, and holds no other write grant —
    so the database refuses one rather than a reviewer having to. Mutations belong in
    `packages/desktop`.
 3. **Nothing in `packages/common` builds a client** — the caller passes a `Db`, and the
@@ -74,7 +74,7 @@ takes its number with it rather than shifting the rest.
 4. **Nothing in `packages/common` imports `next/*`, `server-only` or React**, reads the
    environment, or hardcodes a limit. Electron's main process compiles these files.
 5. **A write that opens a transaction takes the pool, not a `Db`** — `createCollectionPost`,
-   `deleteCollectionPostRow`, `moveCollectionPosts` and `deleteArtistRows`. Everything else
+   `deleteCollectionPostRow` and `moveCollectionPosts`. Everything else
    takes `Db` (postgres.js's `ISql`) so it can also be called *inside* one, which is how
    `touchCollection` lands in the same transaction as the change it records.
 6. **No write path coins a tag.** A shelf's tag is made by ➕ New tag on that shelf, and
@@ -104,8 +104,8 @@ takes its number with it rather than shifting the rest.
    in `@common/data/collections` narrows through `shelfVisible`, and both feeds are endpoints
    anybody can call with any cursor — a new image read that skips it puts a restricted
    shelf's images one request from the notice.
-10. **A table name is never spelled in a collection or artist query** — `COLLECTION_TABLES`
-   in `@common/collections` and `ARTIST_TABLES` in `@common/artists` hold them, and every
+10. **A table name is never spelled in a collection query** — `COLLECTION_TABLES`
+   in `@common/collections` holds them, and every
    query interpolates them with `db(...)`, as identifiers. A table name typed into a
    template is a table name that can be typed wrong.
 11. **Re-measure with `npm run bench:avif` before changing a constant in
@@ -121,9 +121,6 @@ takes its number with it rather than shifting the rest.
    has no `on delete cascade`, which is the enforcement; `deleteCollection` counts first only
    so the refusal can say how many are in the way. It is the only container this project has,
    and deleting one by accident would take a set of images that exist nowhere else.
-15. **Artists are the desktop app's alone.** `booru_web` has no grant on `artists`,
-   `artist_urls` or `artist_images`, so nothing in `src/` may read them — the query would be
-   refused. An artist touches no tag or collection either; see [Artists](#artists).
 
 ## Layering
 
@@ -328,48 +325,6 @@ of image on the board.
   every shelf an image left and the one they arrived on have `updated_at` touched in the same
   transaction, and an image already on the destination is skipped rather than written.
 
-## Artists
-
-A reading list on the desktop app — 🎨 Artists — and **nowhere else**: not on the website
-(invariant 15), not a tag (the `artist` tag category is unrelated), not a collection.
-`@common/artists` spells its tables, prefixes and what a name and an address are;
-`@common/data/artists` and `artists-write` are its queries; `@common/upload/artist` is the
-shared encode onto `artists/images/` and `artists/thumbs/`.
-
-- **An artist is a name, many links and many example images**, plus `read_at`, `is_ai`,
-  `archived_at` and `is_favorite`.
-  No other field, on purpose.
-- **Non-AI and AI are two lists on one screen**, a segment switch in the title row that
-  opens on non-AI. A column, not a second table: this list has one read that splits the
-  rows as it draws them. Moving an artist across keeps `read_at`, and the screen follows it
-  over with the editor still open.
-- **An archive beside the reading list** (`archived_at`, null while on the list), split into
-  non-AI and AI the same way, for artists no longer posting who are still worth the record.
-  Newest archived first, the date on each card. **An archived artist cannot be marked read**
-  — refused in the statement, not only by the button being absent. Archive is in the editor
-  (one press); Unarchive is on the archived card and leaves `read_at` alone, so the artist
-  goes back where their last read puts them.
-- **⭐ Favorites is a second reading list on a tab of its own** (`is_favorite`), between the
-  reading list and the archive: read, ordered and marked exactly the same, kept apart so the
-  few never to fall behind on are not buried. A boolean, not a date — nothing orders by when
-  one was made a favourite. The archive wins while set and the flag stays underneath, so an
-  archived favourite unarchives back onto the favourites. Toggled in the editor beside
-  Archive; an artist named on the Favorites tab is made one.
-- **The order is the feature: `read_at asc nulls first`.** Never-read at the top, then the
-  longest since caught up on. There is no read/unread flag — how far behind you are is a
-  date, and a boolean beside it is a second answer that could disagree.
-- **Mark read is held, not clicked** (`HoldButton`, 700ms). It has no undo and sends the
-  card to the bottom, out from under the pointer, so a stray click must not reach it; a
-  confirm dialog would be a second click on every use. It writes the database's `now()`.
-- **Examples are uploaded, never linked.** A link would need the window's CSP loosened or a
-  fetch per view in main, and pixiv refuses that fetch without its own `Referer`; links to
-  someone else's image also die. A drag out of a browser is still accepted — it is
-  downloaded and uploaded like a file.
-- **A link is unique across every artist**, and so is an example's md5: pasting an address
-  already saved names who has it, which is how a second row for one person is caught.
-- **Deleting an artist takes its links, its examples and their stored objects.** Unlike a
-  shelf, what is lost is a copy of work that exists elsewhere.
-
 ## The desktop app (`packages/desktop`)
 
 Everything that writes, as a desktop app, because compression is CPU work a free
@@ -380,7 +335,7 @@ It imports `packages/common` and reaches into `src/` not at all.
 
 - The renderer has no keys, no Node and no network. Every capability is one
   `ipcMain.handle`, registered from `src/main/ipc.ts` (one `ipc-*.ts` per area — app,
-  files, tags, collections, artists); the file's bytes are read on the main side.
+  files, tags, collections); the file's bytes are read on the main side.
 - **Two handles, both compiled in.** `main/db.ts` is the board's pool as `booru_app` —
   reads and writes every row, owns nothing, so a string extracted from a bundle can
   vandalise the data and cannot drop a table. `main/r2.ts` is the bucket, and the only
@@ -446,13 +401,13 @@ only wall time. Both are process-wide, applied before the first encode and re-ap
 save. A POSIX host won't let a niced-down process raise itself back, so low → normal
 takes a restart; Windows, which this is packaged for, will.
 
-**Views** — `App.tsx` holds `'collections' | 'artists' | 'tags' | 'logs' | 'settings' | 'about'`,
+**Views** — `App.tsx` holds `'collections' | 'tags' | 'logs' | 'settings' | 'about'`,
 opening on collections — **Tags has no header item** and is reached by nothing for now, with settings forced open only for a bundle built with no project.
 Nothing sits behind a session, because there is none.
 
 - **Open site** is the header item that is not a view: it opens `/posts` in the browser
   and is never drawn active, because it goes somewhere else.
-- **🗂️ Collections** and **🎨 Artists** are their own sections above.
+- **🗂️ Collections** is its own section above.
 - **📜 Logs** (`logs.tsx`) is this copy's writes to the board — every upload, edit and delete,
   newest first, its detail as raw JSON. `main/activity-log.ts` keeps them in
   `app-cache/logs.json` (the newest thousand) and pushes each one to the window as written
@@ -582,8 +537,9 @@ Full reference: [docs/database-schema.md](docs/database-schema.md).
   `0007_artists.sql`, `0008_artist_ai.sql`, `0009_artist_archive.sql`,
   `0010_artist_favorites.sql`, `0011_collection_rating_mark.sql`,
   `0012_collections_only.sql` — dropping both boards' tables, their link tables and the tag
-  count columns, and leaving the tag vocabulary in place — and `0013_collection_tags.sql`,
-  a shelf's own tags. Schema changes from
+  count columns, and leaving the tag vocabulary in place — `0013_collection_tags.sql`,
+  a shelf's own tags, and `0014_drop_artists.sql`, the artist list's three tables. Schema
+  changes from
   here are **always** a new numbered file, never a dashboard edit and never an edit to the
   baseline once pushed anywhere real. `scripts/migrate.mjs` applies each inside a
   transaction and records it in `_migrations`.
@@ -622,8 +578,8 @@ Full reference: [docs/database-schema.md](docs/database-schema.md).
   A shelf's mark (`collections.mark`) is a different, freer thing — see
   [Collections](#collections).
 - **No RLS. Three roles** — `booru_owner` (migrations only), `booru_app` (the desktop,
-  writes everything, owns nothing), `booru_web` (Vercel, reads everything but the artist
-  tables, plus `update (view_count) on collection_posts`). **Create them with SQL, never in
+  writes everything, owns nothing), `booru_web` (Vercel, reads everything, plus
+  `update (view_count) on collection_posts`). **Create them with SQL, never in
   Neon's console:** a console-made role gets `neon_superuser` plus
   CREATEDB/CREATEROLE/BYPASSRLS, which overrides every grant, and the owner cannot revoke
   it — the only repair is to drop the role and remake it.
@@ -660,12 +616,12 @@ Full reference: [docs/database-schema.md](docs/database-schema.md).
 
 ## Images
 
-- **One R2 bucket, a pair of prefixes per kind** — `collections/posts/` and
-  `collections/thumbs/` for the shelves (`@common/collections`), `artists/images/` and
-  `artists/thumbs/` for the artist list (`@common/artists`). Paths derive from `file_name`
+- **One R2 bucket, a pair of prefixes** — `collections/posts/` and
+  `collections/thumbs/` for the shelves (`@common/collections`). Paths derive from `file_name`
   (the md5 of the uploaded bytes), never stored. The boards' `posts/`, `thumbs/` and
-  `generative/…` objects are orphans after 0012, which could reach the database and not
-  the bucket. It was two buckets once, which is two public hostnames for two halves of the
+  `generative/…` objects are orphans after 0012, and `artists/…` after 0014 —
+  migrations, which could reach the database and not the bucket. It was two buckets once,
+  which is two public hostnames for two halves of the
   same thing; a prefix costs nothing. Objects are written with `Cache-Control: immutable`
   for a year, which is free correctness given the name *is* the content hash.
 - **Both encoders are lossy AVIF** (`@common/imgcmp/`). The thumbnail fits inside
@@ -705,7 +661,7 @@ Full reference: [docs/database-schema.md](docs/database-schema.md).
   started answering two questions, and the fix is usually the same seam the line count
   points at. The exception is a module that exists precisely to be the one place a
   vocabulary is spelled — `@common/search`, `@common/tags`, `@common/collections`,
-  `@common/artists`, `shared/api.ts`, `components/buttons.ts` — where splitting is what
+  `shared/api.ts`, `components/buttons.ts` — where splitting is what
   invariants 8 and 10 are there to prevent. Those are named, and the list is short on
   purpose: a new file with five exports is not one of them.
 - Prettier (`.prettierrc`): no semicolons, single quotes, 100 cols, 2 spaces. Run
@@ -732,8 +688,7 @@ Full reference: [docs/database-schema.md](docs/database-schema.md).
   - `buttonToggle` is accent while what it opened is open — the whole of what an outline
     used to say. `BUTTON_SUBMIT` is accent always, for the control that finishes a form.
   - **A control with two positions is a pair of segments in a track**, not two buttons:
-    `SEGMENTS` and `segment(active)` — the Artists screen's non-AI / AI and the Sections
-    screen's 🧾 Detailed / 📋 Compact. Two `buttonToggle`s leave the only difference between
+    `SEGMENTS` and `segment(active)` — the Sections screen's 🧾 Detailed / 📋 Compact. Two `buttonToggle`s leave the only difference between
     "Compact is on" and "Compact would turn on" as one word in accent — a state you had to
     already know to read. A border around both says they are one control before either
     label is; the filled one is where you are.
@@ -795,6 +750,7 @@ current.
 | `CategoryTagField`, the tag picker, `tag-seed.ts`, tag import and **Apply by tag**, `bumpTagCounts`, `tags:suggest` | The one tag editor, and the machinery around it, with no post left to tag. The vocabulary and its sections are kept; the field that filled them in is not |
 | `main/close-guard.ts` | It asked before closing a window whose upload screen held hand-typed tags or a just-made post number, and went with that screen |
 | `collection_posts.rating` (0012) | An image's tier is its shelf's (`collections.rating`, 0011): a shelf of adult work was still a card with a name on it, and the name alone can say plenty |
+| **The artist list** — 🎨 Artists, `artists` / `artist_urls` / `artist_images` (0014), `@common/artists`, `@common/data/artists*`, `@common/upload/artist`, `main/artists.ts`, `ipc-artists.ts`, the `artist-*` components and `link-pill.tsx`, the staging target | A reading list that touched nothing else on the board; its `artists/` objects are orphans in the bucket |
 | `scripts/to-collection.mjs` and `npm run posts:to-collection` | It moved posts onto shelves, and every post has been moved |
 
 The rating scale has now been rewritten four times and never once needed a migration,

@@ -5,9 +5,9 @@ import { useEffect, useRef, useState } from 'react'
  * resize and crop to (`main/grid-image.ts`), so the window draws the copy 1:1 and does no
  * scaling of its own. Null until the box is measured.
  *
- * Measured rather than computed from `--row-h`, because the same picture is a row tile, a
- * square shelf cover and an artist's example, each sized by different rules, and the box is
- * the one answer all three already agree on — a shelf cover does not even know its image's
+ * Measured rather than computed from `--row-h`, because the same picture is a row tile and
+ * a square shelf cover, each sized by different rules, and the box is the one answer both
+ * already agree on — a shelf cover does not even know its image's
  * shape. A resize that changes the answer (a breakpoint, a screen with another scale) asks
  * again; main caches each size.
  */

@@ -6,11 +6,10 @@
  * The arguments arrive from a page and are treated that way — parsed, not trusted.
  *
  * One file per group of channels — the app itself, picking and staging files, the
- * vocabulary, the shelves, the artists — because a single `registerIpc` was the one place
+ * vocabulary, the shelves — because a single `registerIpc` was the one place
  * in this process where every unrelated capability was spelled next to every other.
  */
 import { registerAppIpc } from './ipc-app'
-import { registerArtistIpc } from './ipc-artists'
 import { registerCollectionIpc } from './ipc-collections'
 import { registerFileIpc } from './ipc-files'
 import { registerTagIpc } from './ipc-tags'
@@ -20,5 +19,4 @@ export function registerIpc(): void {
   registerFileIpc()
   registerTagIpc()
   registerCollectionIpc()
-  registerArtistIpc()
 }

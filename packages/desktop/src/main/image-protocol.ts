@@ -1,13 +1,13 @@
 import { protocol } from 'electron'
-import { artistImagePath, collectionImagePath } from '@common/storage'
+import { collectionImagePath } from '@common/storage'
 import { storedImage } from './image-cache'
 import { gridBox, gridImage } from './grid-image'
 
 /**
- * `board-image://collection/<file_name>.<ext>` and `board-image://artist/…` — a shelf's image
- * or an artist's example at full size, served from `app-cache/images` and fetched into it on a
- * miss; with `?grid=<w>x<h>`, a copy cut to a tile's box (`main/grid-image.ts`). The host only
- * picks the bucket prefix; the cache is keyed by md5 and shared.
+ * `board-image://collection/<file_name>.<ext>` — a shelf's image at full size, served from
+ * `app-cache/images` and fetched into it on a miss; with `?grid=<w>x<h>`, a copy cut to a
+ * tile's box (`main/grid-image.ts`). The host picks the bucket prefix; the cache is keyed by
+ * md5.
  *
  * Every image the window draws comes through here. A `data:` URL is the whole file as
  * base64, held by the page and by main, so a screenful of full sizes would be hundreds of
@@ -28,7 +28,6 @@ const NAME = /^([a-zA-Z0-9]{1,64})\.([a-zA-Z0-9]{1,8})$/
 
 const PATHS: Record<string, (fileName: string, fileExt: string) => string> = {
   collection: collectionImagePath,
-  artist: artistImagePath,
 }
 
 export function serveImages(): void {
