@@ -4,10 +4,13 @@ import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { pipeline } from 'node:stream/promises'
 import sharp, { type Metadata } from 'sharp'
-import { findCollectionPostsByFileNames } from '@common/data/collections'
+import {
+  findCollectionPostsByFileNames,
+  findCollectionPostsBySource,
+} from '@common/data/collections'
 import { MAX_FILE_SIZE, MAX_FILE_SIZE_LABEL, MAX_PIXELS } from './limits'
 import { boardDb } from './db'
-import type { StageOutcome } from '../shared/api'
+import type { SourceMatch, StageOutcome } from '../shared/api'
 
 /**
  * Turning a picked or dropped path into a staged file, for a shelf.
@@ -183,4 +186,25 @@ function mapOwner<K extends string>(
   key: K
 ): Map<string, { id: number; owner: string }> {
   return new Map([...rows].map(([name, row]) => [name, { id: row.id, owner: row[key] }]))
+}
+
+/** How many earlier images a source warning names. */
+const SOURCE_MATCH_LIMIT = 10
+
+/**
+ * The images already carrying this source, asked while the batch's source is typed. Trimmed
+ * the way the upload trims it, so the answer is about the value that would be stored. A
+ * board that cannot be asked answers nothing: this is a warning, never a refusal.
+ */
+export async function findSourceMatches(sourceUrl: string): Promise<SourceMatch[]> {
+  const source = sourceUrl.trim()
+  if (source === '') return []
+  try {
+    const db = boardDb()
+    if (!db) return []
+    return await findCollectionPostsBySource(db, source, SOURCE_MATCH_LIMIT)
+  } catch (error) {
+    console.error('Could not check the source:', error instanceof Error ? error.message : error)
+    return []
+  }
 }

@@ -330,3 +330,20 @@ export async function findCollectionPostsByFileNames(
     rows.map((row) => [row.file_name, { id: row.id, collection_name: row.collection_name }])
   )
 }
+
+/** Every image already carrying this source, oldest first — asked while a batch's source is
+ *  typed, since the four images of one post arriving twice is a duplicate the md5 cannot see
+ *  once either copy has been re-saved. Bounded: a warning needs the first few, not a list. */
+export async function findCollectionPostsBySource(
+  db: Db,
+  sourceUrl: string,
+  limit: number
+): Promise<{ id: number; collection_name: string }[]> {
+  return db<{ id: number; collection_name: string }[]>`
+    select p.id, c.name as collection_name
+      from ${db(posts)} p
+      join ${db(collections)} c on c.id = p.collection_id
+     where p.source_url = ${sourceUrl}
+     order by p.id
+     limit ${limit}`
+}

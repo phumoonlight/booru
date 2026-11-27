@@ -159,6 +159,9 @@ export type LogEntry = {
   detail?: Record<string, unknown>
 }
 
+/** An image already carrying a source being typed, and the shelf it is on. */
+export type SourceMatch = { id: number; collection_name: string }
+
 export type PostAppApi = {
   getStatus: () => Promise<AppStatus>
   /** Opens an activation key with its passphrase, checks it against the board and keeps it. */
@@ -172,6 +175,8 @@ export type PostAppApi = {
   stageFiles: (paths: string[]) => Promise<StageOutcome[]>
   /** Downloads images dragged in from a browser, then stages them like picked files. */
   fetchImages: (urls: string[]) => Promise<StageOutcome[]>
+  /** The images already carrying this source (trimmed), for the staging box's warning. */
+  findSourceMatches: (sourceUrl: string) => Promise<SourceMatch[]>
   /** Drag-and-drop hands the renderer a `File` with no path on it; this asks Electron for one. */
   pathForFile: (file: File) => string
   /** The board's tag index, A–Z — what the Tags screen paints. */

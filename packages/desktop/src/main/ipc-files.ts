@@ -1,6 +1,6 @@
 import { BrowserWindow, dialog, ipcMain, type OpenDialogOptions } from 'electron'
 import { z } from 'zod'
-import { stageFiles } from './staging'
+import { findSourceMatches, stageFiles } from './staging'
 import { downloadImages } from './download'
 
 /** Picking images and staging them, before a shelf uploads anything. */
@@ -20,6 +20,11 @@ export function registerFileIpc(): void {
   ipcMain.handle('files:stage', async (_event, paths: unknown) => {
     const parsed = z.array(z.string().min(1)).max(200).safeParse(paths)
     return parsed.success ? stageFiles(parsed.data) : []
+  })
+
+  ipcMain.handle('files:source-matches', async (_event, sourceUrl: unknown) => {
+    const parsed = z.string().max(2000).safeParse(sourceUrl)
+    return parsed.success ? findSourceMatches(parsed.data) : []
   })
 
   /**

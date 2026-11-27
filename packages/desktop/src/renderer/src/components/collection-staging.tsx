@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react'
-import type { CollectionTag, StageOutcome } from '../../../shared/api'
+import { useCallback, useEffect, useState } from 'react'
+import type { CollectionTag, SourceMatch, StageOutcome } from '../../../shared/api'
 import { BUTTON_ON_SURFACE, BUTTON_SUBMIT_ON_SURFACE, tagPill } from './buttons'
 import { FIELD } from './panel'
 import { TagMark } from './tag-mark'
@@ -7,6 +7,9 @@ import { tagLabel } from '@common/search'
 
 /** One staged file, on its way onto a shelf. */
 type Staged = Extract<StageOutcome, { ok: true }>
+
+/** How long the source box must sit still before the board is asked about it. */
+const SOURCE_CHECK_DELAY = 400
 
 /** What happened to one of them once Upload was pressed. */
 type Landed = { name: string; ok: boolean; message: string }
@@ -34,6 +37,37 @@ export function useStaging(collectionId: number, onUploaded: () => void) {
   // every image's panel afterwards. Cleared with the source, for the source's reason.
   const [tagIds, setTagIds] = useState<number[]>([])
   const [working, setWorking] = useState<string | null>(null)
+  // The images already carrying the typed source. Asked once the box has been still for a
+  // moment rather than per keystroke, and a warning rather than a refusal: a second batch
+  // from the same post is sometimes exactly what was meant. Kept with the value it answers,
+  // so a warning about the address just edited away is not drawn under the new one while
+  // the next answer is on its way.
+  const [checked, setChecked] = useState<{ value: string; matches: SourceMatch[] }>({
+    value: '',
+    matches: [],
+  })
+  const trimmedSource = source.trim()
+  const sourceMatches = checked.value === trimmedSource ? checked.matches : []
+
+  useEffect(() => {
+    if (trimmedSource === '') return
+    // A stale answer arriving after a newer keystroke is dropped, not drawn.
+    let current = true
+    const timer = setTimeout(() => {
+      window.api
+        .findSourceMatches(trimmedSource)
+        .then((matches) => {
+          if (current) setChecked({ value: trimmedSource, matches })
+        })
+        .catch(() => {
+          // A warning that could not be asked for is no warning; the upload is unaffected.
+        })
+    }, SOURCE_CHECK_DELAY)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [trimmedSource])
 
   const toggleTag = useCallback((id: number) => {
     setTagIds((current) =>
@@ -134,6 +168,7 @@ export function useStaging(collectionId: number, onUploaded: () => void) {
     landed,
     source,
     setSource,
+    sourceMatches,
     tagIds,
     toggleTag,
     working,
@@ -164,7 +199,8 @@ export function StagingBox({
   tags: CollectionTag[]
   dragging: boolean
 }) {
-  const { staged, setStaged, rejected, landed, source, setSource, tagIds, working } = staging
+  const { staged, setStaged, rejected, landed, source, setSource, sourceMatches, tagIds, working } =
+    staging
 
   return (
     <div
@@ -209,6 +245,12 @@ export function StagingBox({
           </button>
         )}
       </label>
+      {sourceMatches.length > 0 && (
+        <p className="text-xs text-[#ead084]">
+          <span aria-hidden>⚠️</span> This source already exists on{' '}
+          {sourceMatches.map((match) => `#${match.id} (${match.collection_name})`).join(', ')}
+        </p>
+      )}
 
       {tags.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">

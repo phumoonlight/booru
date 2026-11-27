@@ -18,6 +18,7 @@ const api: PostAppApi = {
   chooseFiles: () => ipcRenderer.invoke('files:choose'),
   stageFiles: (paths) => ipcRenderer.invoke('files:stage', paths),
   fetchImages: (urls) => ipcRenderer.invoke('files:fetch', urls),
+  findSourceMatches: (sourceUrl) => ipcRenderer.invoke('files:source-matches', sourceUrl),
   pathForFile: (file: File) => webUtils.getPathForFile(file),
   listTags: () => ipcRenderer.invoke('tags:list'),
   clearTagCache: () => ipcRenderer.invoke('tags:clear-cache'),
