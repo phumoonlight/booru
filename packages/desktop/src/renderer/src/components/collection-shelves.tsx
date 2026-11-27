@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { RATING_COLOR, RATING_LABEL } from '@common/search'
+import { RATING_COLOR, RATING_LABEL, RESTRICTED_RATINGS } from '@common/search'
 import type { Collection } from '../../../shared/api'
 import { BUTTON, buttonToggle } from './buttons'
 import { FIELD } from './panel'
@@ -49,21 +49,32 @@ export function ShelfList({
     setQuery(value)
     setLimit(PAGE)
   }
+  // Two toggles beside the box, applied on the press rather than on Enter — a press is
+  // already deliberate, unlike a keystroke. Lit together they narrow as AND, the way a
+  // shelf's tag pills do.
+  const [onlyR18, setOnlyR18] = useState(false)
+  const [onlyAi, setOnlyAi] = useState(false)
+  const toggle = (set: (fn: (was: boolean) => boolean) => void) => {
+    set((was) => !was)
+    setLimit(PAGE)
+  }
 
   // The mark and the id are searched with the name, because both are how a shelf gets
   // referred to — `#5` is what the heading above it says, and 🎴 is part of what it is
   // called. Case-insensitive, and anywhere in the name, as the website's is.
   const needle = query.trim().toLowerCase()
+  const filtered = needle !== '' || onlyR18 || onlyAi
   const shown = useMemo(
     () =>
-      needle === ''
-        ? collections
-        : collections.filter(
-            (collection) =>
-              shelfTitle(collection).toLowerCase().includes(needle) ||
-              `#${collection.id}` === needle
-          ),
-    [collections, needle]
+      collections.filter(
+        (collection) =>
+          (!onlyR18 || RESTRICTED_RATINGS.includes(collection.rating)) &&
+          (!onlyAi || collection.is_ai) &&
+          (needle === '' ||
+            shelfTitle(collection).toLowerCase().includes(needle) ||
+            `#${collection.id}` === needle)
+      ),
+    [collections, needle, onlyR18, onlyAi]
   )
 
   return (
@@ -76,7 +87,7 @@ export function ShelfList({
           <span className="text-xs text-muted">
             {loading
               ? 'reading…'
-              : needle === ''
+              : !filtered
                 ? `${collections.length} collection${collections.length === 1 ? '' : 's'}`
                 : `${shown.length} of ${collections.length}`}
           </span>
@@ -116,6 +127,24 @@ export function ShelfList({
           </div>
           <button type="submit" className={BUTTON}>
             <span aria-hidden>🔍</span> Search
+          </button>
+          <button
+            type="button"
+            onClick={() => toggle(setOnlyR18)}
+            aria-pressed={onlyR18}
+            title="Only R-18 collections"
+            className={buttonToggle(onlyR18)}
+          >
+            <span aria-hidden>🔞</span> R-18
+          </button>
+          <button
+            type="button"
+            onClick={() => toggle(setOnlyAi)}
+            aria-pressed={onlyAi}
+            title="Only AI collections"
+            className={buttonToggle(onlyAi)}
+          >
+            <span aria-hidden>🤖</span> AI
           </button>
         </form>
         <div className="flex items-center justify-end gap-1">
@@ -160,6 +189,8 @@ export function ShelfList({
             ? 'Loading…'
             : needle !== ''
               ? `Nothing here is called “${query.trim()}”.`
+              : filtered
+                ? 'No collection matches these filters.'
               : 'No collections yet. ➕ New collection names one.'}
         </p>
       ) : (
