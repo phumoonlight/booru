@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Collection, CollectionTag } from '../../../shared/api'
 import { BUTTON_ON_SURFACE, BUTTON_SUBMIT_ON_SURFACE } from './buttons'
 import { FIELD } from './panel'
-import { shelfTitle } from './collection-form'
+import { ShelfPicker } from './shelf-picker'
 import { markColor } from '@common/tags'
 import { tagLabel } from '@common/search'
 
@@ -137,21 +137,7 @@ export function ManageBar({
         )}
 
         <div className="ml-auto flex items-center gap-2">
-          <select
-            value={target}
-            onChange={(event) =>
-              setTarget(event.target.value === '' ? '' : Number(event.target.value))
-            }
-            aria-label="Move to collection"
-            className={`${FIELD} bg-background`}
-          >
-            <option value="">Move to…</option>
-            {others.map((collection) => (
-              <option key={collection.id} value={collection.id}>
-                {shelfTitle(collection)}
-              </option>
-            ))}
-          </select>
+          <ShelfPicker collections={others} value={target} onChange={setTarget} />
           <button
             type="button"
             onClick={() => void move()}
