@@ -549,7 +549,8 @@ Full reference: [docs/database-schema.md](docs/database-schema.md).
   `0010_artist_favorites.sql`, `0011_collection_rating_mark.sql`,
   `0012_collections_only.sql` — dropping both boards' tables, their link tables and the tag
   count columns, and leaving the tag vocabulary in place — `0013_collection_tags.sql`,
-  a shelf's own tags, and `0014_drop_artists.sql`, the artist list's three tables. Schema
+  a shelf's own tags, `0014_drop_artists.sql`, the artist list's three tables, and
+  `0015_collection_post_source_idx.sql`, a hash index on an image's source. Schema
   changes from
   here are **always** a new numbered file, never a dashboard edit and never an edit to the
   baseline once pushed anywhere real. `scripts/migrate.mjs` applies each inside a

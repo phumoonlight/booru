@@ -60,6 +60,7 @@ because the board was emptied in the same move. Everything since is a new number
 | `0012_collections_only.sql` | drops both boards, both link tables and both count columns; adds `collections.is_ai`; drops `collection_posts.rating` |
 | `0013_collection_tags.sql` | adds `collection_tags` and `collection_post_tags` — tags that belong to one shelf |
 | `0014_drop_artists.sql` | drops `artists`, `artist_urls` and `artist_images` — the artist list is gone; `artists/` objects are orphans |
+| `0015_collection_post_source_idx.sql` | a hash index on `collection_posts.source_url`, for the desktop's "source already on the board" warning |
 
 ---
 
@@ -116,6 +117,11 @@ the one read that splits on it.
 `collection_posts_collection_idx` is `(collection_id, id desc)` — a shelf's feed, "this
 shelf, newest first", cursored by id. `/posts`, the newest images across every shelf, walks
 the primary key backwards.
+
+`collection_posts_source_idx` is a partial **hash** index on `source_url` (`where source_url
+is not null`) — the desktop staging box's "this source already exists" lookup, equality only.
+Hash, not btree, because a btree entry over ~2.7kB fails the insert, and a long URL would
+then refuse an upload over an index that exists for a warning.
 
 **Invariants**
 
