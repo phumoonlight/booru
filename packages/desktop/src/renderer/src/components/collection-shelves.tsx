@@ -11,6 +11,11 @@ import { useDrawnBox } from './drawn-box'
 /** Cards drawn at first, and what Load more adds. */
 const PAGE = 20
 
+/** The last search and toggles. This screen unmounts whenever a shelf is opened, and coming
+ *  back to a cleared box undid the search that found the shelf. Module-level like the open
+ *  shelf in `collections.tsx`: a fact about the session, not written to disk. */
+const kept = { query: '', onlyR18: false, onlyAi: false }
+
 /**
  * Every shelf, as cards. The cover is the newest image on it, decided by the query.
  *
@@ -38,8 +43,8 @@ export function ShelfList({
   // What is typed, and what the list is narrowed by — apart, because a search runs on Enter
   // or 🔍 Search rather than per keystroke: every narrowing re-cuts a screenful of covers, and
   // a half-typed name flickering the grid through every prefix of itself is noise.
-  const [draft, setDraft] = useState('')
-  const [query, setQuery] = useState('')
+  const [draft, setDraft] = useState(kept.query)
+  const [query, setQuery] = useState(kept.query)
   // How many cards are drawn. The list is held whole (see above), so this pages the drawing,
   // not the read: each card is a full-size image to cut, and forty of them on open is a lot
   // of work for the few at the top somebody is looking for. A new search starts over.
@@ -47,13 +52,16 @@ export function ShelfList({
   const search = (value: string) => {
     setDraft(value)
     setQuery(value)
+    kept.query = value
     setLimit(PAGE)
   }
   // Two toggles beside the box, applied on the press rather than on Enter — a press is
   // already deliberate, unlike a keystroke. Lit together they narrow as AND, the way a
   // shelf's tag pills do.
-  const [onlyR18, setOnlyR18] = useState(false)
-  const [onlyAi, setOnlyAi] = useState(false)
+  const [onlyR18, setOnlyR18] = useState(kept.onlyR18)
+  const [onlyAi, setOnlyAi] = useState(kept.onlyAi)
+  kept.onlyR18 = onlyR18
+  kept.onlyAi = onlyAi
   const toggle = (set: (fn: (was: boolean) => boolean) => void) => {
     set((was) => !was)
     setLimit(PAGE)
