@@ -295,14 +295,15 @@ export async function saveCollectionPost(id: number, sourceUrl: string): Promise
  */
 export async function moveCollectionImages(
   ids: number[],
-  collectionId: number
+  collectionId: number,
+  tagIds: number[] = []
 ): Promise<{ ok: true; moved: number } | { ok: false; error: string }> {
   const db = boardDb()
   if (!db) return { ok: false, error: 'Not set up yet' }
   return logged(
     'collection:move-images',
-    { ids, collectionId },
-    dropping(moveCollectionPosts(db, ids, collectionId)),
+    { ids, collectionId, tagIds },
+    dropping(moveCollectionPosts(db, ids, collectionId, tagIds)),
     (result) => ({ moved: result.moved })
   )
 }

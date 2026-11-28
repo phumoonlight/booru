@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { collectionPostHref } from '@common/collections'
-import type { CollectionPost, CollectionTag } from '../../../shared/api'
+import type { Collection, CollectionPost, CollectionTag } from '../../../shared/api'
 import { BUTTON_ON_SURFACE, BUTTON_SUBMIT_ON_SURFACE, DANGER_ON_SURFACE } from './buttons'
 import { HoldButton } from './hold-button'
 import { ImageViewer } from './image-viewer'
@@ -9,6 +9,7 @@ import { fullImageUrl } from './collection-thumbs'
 import { ImageTags } from './collection-image-tags'
 import { useDrawnBox } from './drawn-box'
 import { Facts, Preview } from './collection-image-details'
+import { ImageMove } from './collection-image-move'
 
 /** The rebuild button's emoji and words in each of its three states. */
 const RETHUMB = {
@@ -92,9 +93,9 @@ export function ImageCard({
 }
 
 /**
- * One image's panel: its source, its tags, the way to look at it properly, and the way to
- * remove it. Not its rating, which is its shelf's, and not its shelf, which is changed for a
- * selection in 🗂️ Manage.
+ * One image's panel: its source, its tags, the way to look at it properly, the way to move it
+ * to another shelf (🚚 Move, `ImageMove`), and the way to remove it. Not its rating, which is
+ * its shelf's.
  *
  * **The source is read until it is asked to be edited.** It used to be a live box written on
  * blur, which made the one field here something you could change by clicking into it and
@@ -109,11 +110,13 @@ export function ImageCard({
 export function ImagePanel({
   post,
   tags,
+  collections,
   siteUrl,
   onClose,
   onChanged,
   onTagged,
   onDeleted,
+  onMoved,
   viewing,
   onViewing,
   onStep,
@@ -121,6 +124,8 @@ export function ImagePanel({
   post: CollectionPost
   /** The shelf's tags, every one of which the panel offers. */
   tags: CollectionTag[]
+  /** Every shelf, for 🚚 Move's picker. */
+  collections: Collection[]
   siteUrl: string
   /** Whether the full-size viewer is open — the shelf's, not this panel's, because ← / →
    *  swap the image and with it this keyed panel, and the viewer must survive the swap. */
@@ -133,10 +138,12 @@ export function ImagePanel({
   /** A tag went on or came off — the counts on the bar above are now wrong. */
   onTagged: () => void
   onDeleted: () => void
+  onMoved: () => void
 }) {
   const stored = post.source_url ?? ''
   const [source, setSource] = useState(stored)
   const [editing, setEditing] = useState(false)
+  const [moving, setMoving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [rethumb, setRethumb] = useState<keyof typeof RETHUMB>('idle')
   // Null until read, so the pills are not drawn unlit for a moment and then light up — which
@@ -190,11 +197,26 @@ export function ImagePanel({
                 left end with it, sliding the rest along under the pointer. */}
             <button
               type="button"
-              onClick={() => setEditing(true)}
+              onClick={() => {
+                setMoving(false)
+                setEditing(true)
+              }}
               disabled={editing}
               className={BUTTON_ON_SURFACE}
             >
               <span aria-hidden>✏️</span> Edit
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSource(stored)
+                setEditing(false)
+                setMoving(true)
+              }}
+              disabled={moving}
+              className={BUTTON_ON_SURFACE}
+            >
+              <span aria-hidden>🚚</span> Move
             </button>
             <button
               type="button"
@@ -314,6 +336,16 @@ export function ImagePanel({
               <Facts post={post} />
             </div>
             {error && <p className="col-span-2 text-[#ff5d5f]">{error}</p>}
+
+            {moving && (
+              <ImageMove
+                postId={post.id}
+                collectionId={post.collection_id}
+                collections={collections}
+                onCancel={() => setMoving(false)}
+                onMoved={onMoved}
+              />
+            )}
 
             {/* At the foot, under everything the edit opened, rather than wedged between the
                 source and the tags it does not apply to — a tag is written as it is pressed. */}

@@ -234,11 +234,17 @@ export async function deleteCollectionPostRow(
  * so the ones it carried mean nothing where it is going, and a link to them would be a word
  * the destination's pill bar does not have and cannot take off. Cleared in the same
  * transaction, so an image never sits on a shelf carrying another shelf's tags.
+ *
+ * **`tagIds` are the destination's words, put on as the images arrive** — the image panel's
+ * move, which picks them before pressing. In the same transaction, so a moved image is never
+ * seen bare on its new shelf. An id that is not a tag *of the destination* is dropped by the
+ * join rather than refused: it can only be a pill drawn from a list read a moment ago.
  */
 export async function moveCollectionPosts(
   db: DbPool,
   ids: number[],
-  collectionId: number
+  collectionId: number,
+  tagIds: number[] = []
 ): Promise<CollectionOutcome<{ moved: number }>> {
   if (ids.length === 0) return { ok: true, moved: 0 }
 
@@ -259,6 +265,15 @@ export async function moveCollectionPosts(
 
     await tx`
       delete from ${tx(postTags)} where post_id = any(${rows.map((row) => row.id)}::int[])`
+
+    if (tagIds.length > 0) {
+      await tx`
+        insert into ${tx(postTags)} (post_id, tag_id)
+        select p.id, t.id
+          from ${tx(posts)} p
+          join ${tx(tags)} t on t.collection_id = ${collectionId}
+         where p.id = any(${rows.map((row) => row.id)}::int[]) and t.id = any(${tagIds}::int[])`
+    }
 
     for (const shelf of new Set([...rows.map((row) => row.was), collectionId])) {
       await touchCollection(tx, shelf)

@@ -293,11 +293,13 @@ export type PostAppApi = {
   }) => Promise<UploadResult>
   /** A collection image's source — the whole of what there is to edit on one image. */
   saveCollectionPost: (request: { id: number; sourceUrl: string }) => Promise<Outcome>
-  /** The manage selection onto another shelf, answering with how many moved — an image
-   *  already there is skipped. */
+  /** The manage selection, or one image from its panel, onto another shelf, answering with
+   *  how many moved — an image already there is skipped. `tagIds` are the destination's tags
+   *  to put on as they land. */
   moveCollectionPosts: (
     ids: number[],
-    collectionId: number
+    collectionId: number,
+    tagIds?: number[]
   ) => Promise<{ ok: true; moved: number } | { ok: false; error: string }>
   /** Removes the row and both of its stored images. */
   deleteCollectionPost: (id: number) => Promise<Outcome>

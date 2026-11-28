@@ -14,10 +14,14 @@ export function ShelfPicker({
   collections,
   value,
   onChange,
+  up = false,
 }: {
   collections: Collection[]
   value: number | ''
   onChange: (id: number | '') => void
+  /** Open the list above the box — for a picker in a panel pinned to the window's foot, where
+   *  a list opening downward is cut off by the scroller's edge. */
+  up?: boolean
 }) {
   const picked = collections.find((collection) => collection.id === value)
   const [text, setText] = useState('')
@@ -94,7 +98,7 @@ export function ShelfPicker({
         <ul
           ref={list}
           role="listbox"
-          className="absolute top-full left-0 z-20 mt-1 max-h-72 w-80 overflow-y-auto border border-border bg-background py-1 shadow-lg"
+          className={`absolute left-0 z-20 max-h-72 ${up ? 'bottom-full mb-1' : 'top-full mt-1'} w-80 overflow-y-auto border border-border bg-background py-1 shadow-lg`}
         >
           {found.length === 0 ? (
             <li className="px-3 py-1.5 text-xs text-muted">Nothing here is called that.</li>

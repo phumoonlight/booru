@@ -310,7 +310,9 @@ of image on the board.
   on blur, so the one field there could be changed by clicking into it and tabbing away —
   **🔍 Full size**, **🖼️ Rebuild thumbnail** (the bucket's thumbnail re-cut from the stored full
   size and written over the old, `main/collection-thumbnail.ts`, then purged from Cloudflare when
-  the build has a token), and a held Delete.
+  the build has a token), **🚚 Move** (another shelf, and that shelf's tags picked as pills
+  before the press, written in the move's transaction — `collection-image-move.tsx`), and a
+  held Delete.
 - **The desktop shelf has the tag bar too** (`collection-tags.tsx`): pills that narrow the
   grid (a pill always filters), ➕ New tag (a modal that stays open for the next), and ✏️ Edit tags, a modal listing every tag
   as a row to rename, re-mark or hold-delete (`collection-tags-editor.tsx`). 🗂️ Manage's bar puts a picked tag on the selection or takes it off

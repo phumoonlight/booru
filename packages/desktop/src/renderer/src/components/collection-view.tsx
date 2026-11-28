@@ -431,6 +431,7 @@ export function CollectionView({
             key={editingPost.id}
             post={editingPost}
             tags={tags}
+            collections={collections}
             siteUrl={siteUrl}
             viewing={viewing}
             onViewing={setViewing}
@@ -449,6 +450,12 @@ export function CollectionView({
             onDeleted={() => {
               setViewing(false)
               setEditing(null)
+              reload()
+            }}
+            onMoved={() => {
+              setViewing(false)
+              setEditing(null)
+              reloadTags()
               reload()
             }}
           />

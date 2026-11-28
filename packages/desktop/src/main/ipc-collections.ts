@@ -128,13 +128,23 @@ export function registerCollectionIpc(): void {
 
   // A selection, bounded here because it arrives from the renderer: every image loaded on a
   // shelf is a few chunks, and a thousand is well past any screen of them.
-  ipcMain.handle('collections:move-posts', async (_event, ids: unknown, collection: unknown) => {
-    const parsedIds = z.array(postIdSchema).min(1).max(1000).safeParse(ids)
-    const parsedCollection = postIdSchema.safeParse(collection)
-    if (!parsedIds.success) return { ok: false as const, error: 'Nothing selected' }
-    if (!parsedCollection.success) return { ok: false as const, error: 'No such collection' }
-    return moveCollectionImages([...new Set(parsedIds.data)], parsedCollection.data)
-  })
+  // The tags are the destination's, picked on the image panel; the manage bar sends none.
+  ipcMain.handle(
+    'collections:move-posts',
+    async (_event, ids: unknown, collection: unknown, tagIds: unknown = []) => {
+      const parsedIds = z.array(postIdSchema).min(1).max(1000).safeParse(ids)
+      const parsedCollection = postIdSchema.safeParse(collection)
+      const parsedTags = z.array(postIdSchema).max(1000).safeParse(tagIds)
+      if (!parsedIds.success) return { ok: false as const, error: 'Nothing selected' }
+      if (!parsedCollection.success) return { ok: false as const, error: 'No such collection' }
+      if (!parsedTags.success) return { ok: false as const, error: 'No such tag' }
+      return moveCollectionImages(
+        [...new Set(parsedIds.data)],
+        parsedCollection.data,
+        [...new Set(parsedTags.data)]
+      )
+    }
+  )
 
   /** Re-cuts one image's thumbnail from its stored full size, in place. */
   ipcMain.handle('collections:rebuild-thumbnail', async (_event, id: unknown) => {

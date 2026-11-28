@@ -1,6 +1,6 @@
 {
   "name": "desktop",
-  "version": "7.10.0",
+  "version": "7.11.0",
   "private": true,
   "description": "Pubooru desktop app — the shelves and tag vocabulary, run locally so image compression uses a real CPU",
   "main": "./out/main/index.js",

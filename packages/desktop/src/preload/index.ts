@@ -50,8 +50,8 @@ const api: PostAppApi = {
   tagCollectionPosts: (request) => ipcRenderer.invoke('collections:tag-posts', request),
   uploadToCollection: (request) => ipcRenderer.invoke('collections:upload', request),
   saveCollectionPost: (request) => ipcRenderer.invoke('collections:save-post', request),
-  moveCollectionPosts: (ids, collectionId) =>
-    ipcRenderer.invoke('collections:move-posts', ids, collectionId),
+  moveCollectionPosts: (ids, collectionId, tagIds) =>
+    ipcRenderer.invoke('collections:move-posts', ids, collectionId, tagIds),
   deleteCollectionPost: (id) => ipcRenderer.invoke('collections:delete-post', id),
   rebuildCollectionThumbnail: (id) => ipcRenderer.invoke('collections:rebuild-thumbnail', id),
   exportSettings: () => ipcRenderer.invoke('settings:export'),
