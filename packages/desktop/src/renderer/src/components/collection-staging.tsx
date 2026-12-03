@@ -3,6 +3,7 @@ import type { CollectionTag, SourceMatch, StageOutcome } from '../../../shared/a
 import { BUTTON_ON_SURFACE, BUTTON_SUBMIT_ON_SURFACE, tagPill } from './buttons'
 import { FIELD } from './panel'
 import { TagMark } from './tag-mark'
+import { TagGroups } from './collection-tag-groups'
 import { tagLabel } from '@common/search'
 
 /** One staged file, on its way onto a shelf. */
@@ -253,9 +254,10 @@ export function StagingBox({
       )}
 
       {tags.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-muted">Tags</span>
-          {tags.map((tag) => (
+        <TagGroups
+          tags={tags}
+          before={<span className="text-xs text-muted">Tags</span>}
+          pill={(tag) => (
             <button
               key={tag.id}
               type="button"
@@ -269,8 +271,8 @@ export function StagingBox({
               <TagMark mark={tag.mark} />
               {tagLabel(tag.name)}
             </button>
-          ))}
-        </div>
+          )}
+        />
       )}
 
       {working && <p className="text-xs text-muted">{working}</p>}

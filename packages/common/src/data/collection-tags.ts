@@ -22,6 +22,8 @@ export type CollectionTag = {
   name: string
   /** A colour (a dot) or text drawn before the name — `markColor` decides which. */
   mark: string | null
+  /** The heading the desktop draws it under, or null for none (0016). */
+  group_name: string | null
   post_count: number
 }
 
@@ -45,7 +47,7 @@ export async function listCollectionTags(
 ): Promise<CollectionTag[]> {
   try {
     return await db<CollectionTag[]>`
-      select t.id, t.name, t.mark, count(pt.post_id)::int as post_count
+      select t.id, t.name, t.mark, t.group_name, count(pt.post_id)::int as post_count
         from ${db(tags)} t
         left join ${db(postTags)} pt on pt.tag_id = t.id
        where t.collection_id = ${collectionId}
@@ -67,7 +69,7 @@ export async function listPostTags(
 ): Promise<Omit<CollectionTag, 'post_count'>[]> {
   try {
     return await db<Omit<CollectionTag, 'post_count'>[]>`
-      select t.id, t.name, t.mark
+      select t.id, t.name, t.mark, t.group_name
         from ${db(postTags)} pt
         join ${db(tags)} t on t.id = pt.tag_id
        where pt.post_id = ${postId}

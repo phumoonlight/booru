@@ -5,10 +5,11 @@ import { BUTTON_SUBMIT_ON_SURFACE, DANGER_ON_SURFACE } from './buttons'
 import { HoldButton } from './hold-button'
 import { Modal } from './modal'
 import { FIELD } from './panel'
+import { GroupOptions } from './collection-tag-groups'
 
 /**
- * ✏️ Edit tags: every tag on the shelf as a row of its own — mark, name, how many images carry
- * it, Save and a held delete — in a modal over the shelf.
+ * ✏️ Edit tags: every tag on the shelf as a row of its own — mark, name, group, how many
+ * images carry it, Save and a held delete — in a modal over the shelf.
  *
  * It was a mode on the tag bar: Edit tags on, a click on a pill picked it for a form below
  * instead of filtering the grid. Two meanings for one click, a mode to remember to leave, and
@@ -34,13 +35,14 @@ export function TagEditor({
         {tags.map((tag) => (
           // Keyed by name as well as id, so a row seeds itself again after its own rename.
           <TagRow
-            key={`${tag.id}:${tag.name}:${tag.mark ?? ''}`}
+            key={`${tag.id}:${tag.name}:${tag.mark ?? ''}:${tag.group_name ?? ''}`}
             tag={tag}
             onRenamed={onRenamed}
             onDeleted={onDeleted}
           />
         ))}
       </ul>
+      <GroupOptions tags={tags} />
     </Modal>
   )
 }
@@ -57,12 +59,14 @@ function TagRow({
   // Seeded as it is drawn; the reader turns the spaces back into `_` on the way in.
   const [name, setName] = useState(tagLabel(tag.name))
   const [mark, setMark] = useState(tag.mark ?? '')
+  const [group, setGroup] = useState(tag.group_name ?? '')
   const [error, setError] = useState<string | null>(null)
-  const dirty = name !== tagLabel(tag.name) || mark !== (tag.mark ?? '')
+  const dirty =
+    name !== tagLabel(tag.name) || mark !== (tag.mark ?? '') || group !== (tag.group_name ?? '')
 
   async function save() {
     if (!dirty || !name.trim()) return
-    const result = await window.api.editCollectionTag(tag.id, { name, mark })
+    const result = await window.api.editCollectionTag(tag.id, { name, mark, group })
     if (!result.ok) {
       setError(result.error)
       return
@@ -98,6 +102,15 @@ function TagRow({
           aria-label={`Name of ${tagLabel(tag.name)}`}
           spellCheck={false}
           className={`${FIELD} min-w-0 flex-1`}
+        />
+        <input
+          value={group}
+          onChange={(event) => setGroup(event.target.value)}
+          aria-label={`Group of ${tagLabel(tag.name)}`}
+          placeholder="color"
+          list="collection-tag-groups"
+          spellCheck={false}
+          className={`${FIELD} w-28 shrink-0`}
         />
         <span className="w-16 shrink-0 text-right text-xs text-muted">{carriers}</span>
         <button

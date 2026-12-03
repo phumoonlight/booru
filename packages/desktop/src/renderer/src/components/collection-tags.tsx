@@ -5,6 +5,7 @@ import { FIELD } from './panel'
 import { Modal } from './modal'
 import { TagMark } from './tag-mark'
 import { TagEditor } from './collection-tags-editor'
+import { GroupOptions, TagGroups } from './collection-tag-groups'
 import { tagLabel } from '@common/search'
 import {
   collectionTagState,
@@ -64,15 +65,17 @@ export function TagBar({
   const closeEditing = useCallback(() => setEditing(false), [])
   const [draft, setDraft] = useState('')
   const [mark, setMark] = useState('')
+  const [group, setGroup] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   async function create() {
-    const result = await window.api.createCollectionTag(collectionId, { name: draft, mark })
+    const result = await window.api.createCollectionTag(collectionId, { name: draft, mark, group })
     if (!result.ok) {
       setError(result.error)
       return
     }
-    // The mark is kept: tags made together are usually one kind of thing wearing one mark.
+    // The mark and group are kept: tags made together are usually one kind of thing,
+    // wearing one mark under one heading.
     setDraft('')
     setError(null)
     onChanged()
@@ -80,11 +83,14 @@ export function TagBar({
 
   return (
     <section className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {tags.length === 0 && (
-          <span className="px-1 text-xs text-muted">No tags on this collection.</span>
-        )}
-        {tags.map((tag) => {
+      <TagGroups
+        tags={tags}
+        before={
+          tags.length === 0 && (
+            <span className="px-1 text-xs text-muted">No tags on this collection.</span>
+          )
+        }
+        pill={(tag) => {
           const state = collectionTagState(filter, tag.name)
           return (
             <button
@@ -100,40 +106,45 @@ export function TagBar({
               <span className="text-xs opacity-70">{tag.post_count}</span>
             </button>
           )
-        })}
-        {filter.tags.length + filter.not.length > 0 && (
-          <button type="button" onClick={onClear} className={buttonToggle(false)}>
-            <span aria-hidden>✕</span> Clear
-          </button>
-        )}
-        <div className="ml-auto flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => {
-              setCreating((was) => !was)
-              setDraft('')
-              setMark('')
-              setError(null)
-            }}
-            aria-pressed={creating}
-            className={buttonToggle(creating)}
-          >
-            <span aria-hidden>➕</span> New tag
-          </button>
-          {tags.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setEditing(true)
-                setCreating(false)
-              }}
-              className={buttonToggle(false)}
-            >
-              <span aria-hidden>✏️</span> Edit tags
-            </button>
-          )}
-        </div>
-      </div>
+        }}
+        after={
+          <>
+            {filter.tags.length + filter.not.length > 0 && (
+              <button type="button" onClick={onClear} className={buttonToggle(false)}>
+                <span aria-hidden>✕</span> Clear
+              </button>
+            )}
+            <div className="ml-auto flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setCreating((was) => !was)
+                  setDraft('')
+                  setMark('')
+                  setGroup('')
+                  setError(null)
+                }}
+                aria-pressed={creating}
+                className={buttonToggle(creating)}
+              >
+                <span aria-hidden>➕</span> New tag
+              </button>
+              {tags.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditing(true)
+                    setCreating(false)
+                  }}
+                  className={buttonToggle(false)}
+                >
+                  <span aria-hidden>✏️</span> Edit tags
+                </button>
+              )}
+            </div>
+          </>
+        }
+      />
 
       {creating && (
         // A form, so the return key finishes it — a tag is typed, and reaching for the mouse
@@ -172,6 +183,19 @@ export function TagBar({
                 />
               </label>
             </div>
+            <label className="flex flex-col gap-1 text-xs text-muted">
+              Group
+              <input
+                value={group}
+                onChange={(event) => setGroup(event.target.value)}
+                placeholder="color"
+                list="collection-tag-groups"
+                spellCheck={false}
+                title="Optional — tags sharing a group are drawn together under it"
+                className={`${FIELD} w-full text-foreground`}
+              />
+              <GroupOptions tags={tags} />
+            </label>
             <div className="flex items-center gap-2 border-t border-border pt-3">
               {error && <p className="text-xs text-[#ff5d5f]">{error}</p>}
               <button

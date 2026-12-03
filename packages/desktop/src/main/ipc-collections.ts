@@ -47,9 +47,13 @@ const collectionPostsSchema = z.object({
   not: z.array(z.string().max(COLLECTION_TAG_MAX)).max(COLLECTION_TAG_FILTER_MAX).optional(),
 })
 
-/** A tag's name and mark arrive from text boxes: bounded here, settled by
- *  `readCollectionTagName` and `readCollectionTagMark`. */
-const tagInputSchema = z.object({ name: z.string().max(200), mark: z.string().max(200) })
+/** A tag's name, mark and group arrive from text boxes: bounded here, settled by
+ *  `readCollectionTagName`, `readCollectionTagMark` and `readCollectionTagGroup`. */
+const tagInputSchema = z.object({
+  name: z.string().max(200),
+  mark: z.string().max(200),
+  group: z.string().max(200).default(''),
+})
 
 const tagPostsSchema = z.object({
   tagId: postIdSchema,

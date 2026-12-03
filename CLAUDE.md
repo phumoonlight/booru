@@ -227,7 +227,10 @@ of image on the board.
   of which a shelf's word has, so it was not reused. A tag is **made on its shelf, then put
   on images** by id — nothing coins one. Names take the vocabulary's grammar
   (`readCollectionTagName`). A tag's **mark** is a colour (a dot, `markColor` deciding) or
-  any short text — an emoji, `[WIP]` — settled by `readCollectionTagMark`. **A moved image leaves its tags behind**, deleted in the move's
+  any short text — an emoji, `[WIP]` — settled by `readCollectionTagMark`. A tag may have a **group** — any short text
+  (`readCollectionTagGroup`) — and every pill list on the desktop draws the ungrouped first,
+  then each group under its heading (`groupCollectionTags`, `collection-tag-groups.tsx`); the
+  website ignores it for now. **A moved image leaves its tags behind**, deleted in the move's
   transaction. **No tag write touches the shelf**: a tag is a word about images, like a
   source. Counts are counted in the read.
 - **A shelf's page has a pill per tag above its images** (`collection-tag-bar.tsx`), each a
@@ -554,7 +557,8 @@ Full reference: [docs/database-schema.md](docs/database-schema.md).
   `0012_collections_only.sql` — dropping both boards' tables, their link tables and the tag
   count columns, and leaving the tag vocabulary in place — `0013_collection_tags.sql`,
   a shelf's own tags, `0014_drop_artists.sql`, the artist list's three tables, and
-  `0015_collection_post_source_idx.sql`, a hash index on an image's source. Schema
+  `0015_collection_post_source_idx.sql`, a hash index on an image's source, and
+  `0016_collection_tag_group.sql`, a shelf tag's optional group. Schema
   changes from
   here are **always** a new numbered file, never a dashboard edit and never an edit to the
   baseline once pushed anywhere real. `scripts/migrate.mjs` applies each inside a

@@ -3,6 +3,7 @@ import type { Collection, CollectionTag } from '../../../shared/api'
 import { BUTTON_ON_SURFACE, BUTTON_SUBMIT_ON_SURFACE, tagPill } from './buttons'
 import { ShelfPicker } from './shelf-picker'
 import { TagMark } from './tag-mark'
+import { TagGroups } from './collection-tag-groups'
 import { tagLabel } from '@common/search'
 
 /**
@@ -69,14 +70,15 @@ export function ImageMove({
         <ShelfPicker collections={others} value={target} onChange={setTarget} up />
       </div>
 
-      {target !== '' && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {tags === null ? (
-            <span>…</span>
-          ) : tags.length === 0 ? (
-            <span>That collection has no tags yet.</span>
-          ) : (
-            tags.map((tag) => {
+      {target !== '' &&
+        (tags === null ? (
+          <span>…</span>
+        ) : tags.length === 0 ? (
+          <span>That collection has no tags yet.</span>
+        ) : (
+          <TagGroups
+            tags={tags}
+            pill={(tag) => {
               const on = picked.includes(tag.id)
               return (
                 <button
@@ -92,10 +94,9 @@ export function ImageMove({
                   {tagLabel(tag.name)}
                 </button>
               )
-            })
-          )}
-        </div>
-      )}
+            }}
+          />
+        ))}
 
       {error && <p className="text-[#ff5d5f]">{error}</p>}
 

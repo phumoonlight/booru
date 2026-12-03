@@ -1,5 +1,6 @@
 import {
   COLLECTION_TABLES,
+  readCollectionTagGroup,
   readCollectionTagMark,
   readCollectionTagName,
 } from '@common/collections'
@@ -27,18 +28,21 @@ import type { CollectionOutcome } from '@common/data/collections-write'
 
 const { posts, tags, postTags } = COLLECTION_TABLES
 
-/** A shelf tag as typed into the desktop form: a name, and a mark that may be empty. */
-export type CollectionTagInput = { name: string; mark: string }
+/** A shelf tag as typed into the desktop form: a name, and a mark and a group that may be
+ *  empty. */
+export type CollectionTagInput = { name: string; mark: string; group: string }
 
-type CollectionTagFields = { name: string; mark: string | null }
+type CollectionTagFields = { name: string; mark: string | null; group_name: string | null }
 
-/** The name and the mark settled together, so a form with both wrong says the first. */
+/** The fields settled together, so a form with several wrong says the first. */
 function readCollectionTagFields(input: CollectionTagInput): CollectionTagFields | { error: string } {
   const name = readCollectionTagName(input.name)
   if ('error' in name) return name
   const mark = readCollectionTagMark(input.mark)
   if ('error' in mark) return mark
-  return { name: name.name, mark: mark.mark }
+  const group = readCollectionTagGroup(input.group)
+  if ('error' in group) return group
+  return { name: name.name, mark: mark.mark, group_name: group.group }
 }
 
 /** A new tag on one shelf. A duplicate there is the one failure worth wording, caught
@@ -53,8 +57,8 @@ export async function createCollectionTag(
 
   try {
     const [row] = await db<{ id: number }[]>`
-      insert into ${db(tags)} (collection_id, name, mark)
-      values (${collectionId}, ${read.name}, ${read.mark})
+      insert into ${db(tags)} (collection_id, name, mark, group_name)
+      values (${collectionId}, ${read.name}, ${read.mark}, ${read.group_name})
       returning id`
     return { ok: true, id: row.id, ...read }
   } catch (error) {
@@ -65,7 +69,7 @@ export async function createCollectionTag(
   }
 }
 
-/** Rewrites a tag's name and mark in place. Its id is kept, so every image carrying it
+/** Rewrites a tag's name, mark and group in place. Its id is kept, so every image carrying it
  *  still does. A name the shelf already has is refused rather than merged into — see
  *  `renameTag`. */
 export async function updateCollectionTag(
@@ -78,7 +82,8 @@ export async function updateCollectionTag(
 
   try {
     const [row] = await db<{ id: number }[]>`
-      update ${db(tags)} set name = ${read.name}, mark = ${read.mark}
+      update ${db(tags)}
+         set name = ${read.name}, mark = ${read.mark}, group_name = ${read.group_name}
        where id = ${id} returning id`
     if (!row) return { ok: false, error: 'No such tag.' }
     return { ok: true, ...read }

@@ -146,7 +146,10 @@ export async function makeCollectionTag(
 export async function editCollectionTag(
   id: number,
   input: CollectionTagInput
-): Promise<{ ok: true; name: string; mark: string | null } | { ok: false; error: string }> {
+): Promise<
+  | { ok: true; name: string; mark: string | null; group_name: string | null }
+  | { ok: false; error: string }
+> {
   const db = boardDb()
   if (!db) return { ok: false, error: 'Not set up yet' }
   return logged(

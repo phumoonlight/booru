@@ -290,3 +290,55 @@ export function readCollectionTagMark(raw: string): { mark: string | null } | { 
   if (color) return { mark: color }
   return readCollectionMark(raw)
 }
+
+/** As long a group heading as a shelf tag may sit under. */
+export const COLLECTION_TAG_GROUP_MAX = 32
+
+/**
+ * A shelf tag's group, as it will be stored — null for none.
+ *
+ * Prose rather than a token: it is a heading a person reads (`color`, `Outfit`), never typed
+ * into a URL or filtered on, so it is cleaned the way a shelf's mark is — control characters
+ * out, runs of space one space, trimmed — and kept as typed. Two tags are in one group when
+ * they spell it the same, case aside (`groupCollectionTags`).
+ */
+export function readCollectionTagGroup(raw: string): { group: string | null } | { error: string } {
+  const cleaned = [...raw]
+    .map((ch) => (ch < ' ' || ch === DEL ? ' ' : ch))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!cleaned) return { group: null }
+  if (cleaned.length > COLLECTION_TAG_GROUP_MAX) {
+    return { error: `A group is ${COLLECTION_TAG_GROUP_MAX} characters at most.` }
+  }
+  return { group: cleaned }
+}
+
+/**
+ * A shelf's tags as the desktop draws them: the ungrouped first, under no heading, then one
+ * run per group, A–Z, each keeping the order it was given (by name, from the read).
+ *
+ * Groups are matched case-insensitively and headed by the first spelling met, so `Color` and
+ * `color` typed on two days are one heading rather than two that look like a mistake.
+ */
+export function groupCollectionTags<T extends { group_name: string | null }>(
+  tags: readonly T[]
+): { group: string | null; tags: T[] }[] {
+  const loose: T[] = []
+  const groups = new Map<string, { group: string; tags: T[] }>()
+  for (const tag of tags) {
+    if (!tag.group_name) {
+      loose.push(tag)
+      continue
+    }
+    const key = tag.group_name.toLowerCase()
+    const entry = groups.get(key) ?? { group: tag.group_name, tags: [] }
+    entry.tags.push(tag)
+    groups.set(key, entry)
+  }
+  const named = [...groups.values()].sort((a, b) =>
+    a.group.localeCompare(b.group, undefined, { sensitivity: 'base' })
+  )
+  return [...(loose.length > 0 ? [{ group: null, tags: loose }] : []), ...named]
+}

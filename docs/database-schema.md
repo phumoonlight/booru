@@ -61,6 +61,7 @@ because the board was emptied in the same move. Everything since is a new number
 | `0013_collection_tags.sql` | adds `collection_tags` and `collection_post_tags` — tags that belong to one shelf |
 | `0014_drop_artists.sql` | drops `artists`, `artist_urls` and `artist_images` — the artist list is gone; `artists/` objects are orphans |
 | `0015_collection_post_source_idx.sql` | a hash index on `collection_posts.source_url`, for the desktop's "source already on the board" warning |
+| `0016_collection_tag_group.sql` | `collection_tags.group_name` — an optional heading the desktop draws a shelf's tags under |
 
 ---
 
@@ -161,6 +162,7 @@ one shelf and mean what that shelf means by them — `landscape` on two shelves 
 | | `collection_id` | `integer not null references collections (id) on delete cascade` | a shelf can only be deleted empty, so this cascades only the words of a shelf with nothing on it |
 | | `name` | `text not null` | `check (name ~ '^[a-z0-9_().-]+$')` — the vocabulary's grammar, settled by `readCollectionTagName` |
 | | `mark` | `text` | a colour (drawn as a dot) or any short text — `readCollectionTagMark`, `markColor` deciding which; null for none |
+| | `group_name` | `text` | any short text the desktop groups pills under — `readCollectionTagGroup`; null for none (0016) |
 | | `created_at` | `timestamptz not null default now()` | |
 | `collection_post_tags` | `post_id` | `integer not null references collection_posts (id) on delete cascade` | |
 | | `tag_id` | `integer not null references collection_tags (id) on delete cascade` | primary key `(post_id, tag_id)` |

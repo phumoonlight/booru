@@ -5,6 +5,7 @@ import { FIELD } from './panel'
 import { ShelfPicker } from './shelf-picker'
 import { markColor } from '@common/tags'
 import { tagLabel } from '@common/search'
+import { groupCollectionTags } from '@common/collections'
 
 /**
  * The bar under a shelf's title while 🗂️ Manage is on: how many are selected, selecting all
@@ -113,13 +114,22 @@ export function ManageBar({
                 className={`${FIELD} bg-background`}
               >
                 <option value="">Tag…</option>
-                {tags.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {/* An option cannot hold a dot, so only a text mark is drawn here. */}
-                    {entry.mark && !markColor(entry.mark) ? `${entry.mark} ` : ''}
-                    {tagLabel(entry.name)}
-                  </option>
-                ))}
+                {groupCollectionTags(tags).map(({ group, tags: members }) => {
+                  const options = members.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {/* An option cannot hold a dot, so only a text mark is drawn here. */}
+                      {entry.mark && !markColor(entry.mark) ? `${entry.mark} ` : ''}
+                      {tagLabel(entry.name)}
+                    </option>
+                  ))
+                  return group === null ? (
+                    options
+                  ) : (
+                    <optgroup key={group} label={group}>
+                      {options}
+                    </optgroup>
+                  )
+                })}
               </select>
               <button
                 type="button"

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { CollectionTag } from '../../../shared/api'
 import { tagPill } from './buttons'
 import { TagMark } from './tag-mark'
+import { TagGroups } from './collection-tag-groups'
 import { tagLabel } from '@common/search'
 
 /**
@@ -45,37 +46,45 @@ export function ImageTags({
     // The pills alone: the panel draws the "Tags" label in its own column, so wrapped rows
     // line up under the first one rather than under the word.
     <div className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+      <div className="text-xs text-muted">
         {tags.length === 0 ? (
-          <span className="pt-2">None on this collection yet — ➕ New tag above the grid.</span>
+          <span className="block pt-2">
+            None on this collection yet — ➕ New tag above the grid.
+          </span>
         ) : !editing ? (
           carriedTags.length === 0 ? (
-            <span className="pt-2">None — ✏️ Edit to add some.</span>
+            <span className="block pt-2">None — ✏️ Edit to add some.</span>
           ) : (
-            carriedTags.map((tag) => (
-              // A pill's shape without its hover: read, there is nothing to press.
-              <span
+            <TagGroups
+              tags={carriedTags}
+              pill={(tag) => (
+                // A pill's shape without its hover: read, there is nothing to press.
+                <span
+                  key={tag.id}
+                  className="flex min-h-8 shrink-0 items-center gap-1.5 border border-border px-3 text-sm text-foreground"
+                >
+                  <TagMark mark={tag.mark} />
+                  {tagLabel(tag.name)}
+                </span>
+              )}
+            />
+          )
+        ) : (
+          <TagGroups
+            tags={tags}
+            pill={(tag) => (
+              <button
                 key={tag.id}
-                className="flex min-h-8 shrink-0 items-center gap-1.5 border border-border px-3 text-sm text-foreground"
+                type="button"
+                onClick={() => void toggle(tag)}
+                aria-pressed={carried.includes(tag.id)}
+                className={tagPill(carried.includes(tag.id))}
               >
                 <TagMark mark={tag.mark} />
                 {tagLabel(tag.name)}
-              </span>
-            ))
-          )
-        ) : (
-          tags.map((tag) => (
-            <button
-              key={tag.id}
-              type="button"
-              onClick={() => void toggle(tag)}
-              aria-pressed={carried.includes(tag.id)}
-              className={tagPill(carried.includes(tag.id))}
-            >
-              <TagMark mark={tag.mark} />
-              {tagLabel(tag.name)}
-            </button>
-          ))
+              </button>
+            )}
+          />
         )}
       </div>
       {error && <p className="text-xs text-[#ff5d5f]">{error}</p>}

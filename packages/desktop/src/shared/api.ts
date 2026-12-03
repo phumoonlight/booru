@@ -264,16 +264,19 @@ export type PostAppApi = {
   listCollectionTags: (collectionId: number) => Promise<CollectionTag[]>
   /** The tags on one image. */
   listCollectionPostTags: (postId: number) => Promise<Omit<CollectionTag, 'post_count'>[]>
-  /** A new tag on one shelf — the only way one comes into being. The mark may be ''. */
+  /** A new tag on one shelf — the only way one comes into being. Mark and group may be ''. */
   createCollectionTag: (
     collectionId: number,
-    input: { name: string; mark: string }
+    input: { name: string; mark: string; group: string }
   ) => Promise<CollectionNamed>
-  /** Its name and mark, answering with each as stored. */
+  /** Its name, mark and group, answering with each as stored. */
   editCollectionTag: (
     id: number,
-    input: { name: string; mark: string }
-  ) => Promise<{ ok: true; name: string; mark: string | null } | { ok: false; error: string }>
+    input: { name: string; mark: string; group: string }
+  ) => Promise<
+    | { ok: true; name: string; mark: string | null; group_name: string | null }
+    | { ok: false; error: string }
+  >
   /** The tag, and every image's copy of it. The images stay. */
   deleteCollectionTag: (id: number) => Promise<Outcome>
   /** One tag on or off a set of images, answering with how many changed. Only images on
