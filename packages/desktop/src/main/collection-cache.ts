@@ -43,9 +43,11 @@ function readFile(): CacheFile | null {
   const { at, collections } = parsed as Partial<CacheFile>
   if (typeof at !== 'number' || !Array.isArray(collections)) return null
   // A copy written before `mark`, `rating` or `is_ai` existed would draw every shelf as an
-  // unmarked General one for up to a day, with nothing on screen to explain it.
+  // unmarked General one for up to a day, with nothing on screen to explain it — and one
+  // before `parent_id` would put every sub collection on the shelf list.
   const first = collections[0]
-  if (first && !('mark' in first && 'rating' in first && 'is_ai' in first)) return null
+  if (first && !('mark' in first && 'rating' in first && 'is_ai' in first && 'parent_id' in first))
+    return null
   return { at, collections }
 }
 

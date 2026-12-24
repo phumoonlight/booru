@@ -191,15 +191,19 @@ function ratingError(input: CollectionInput): { ok: false; error: string } | nul
 }
 
 export async function makeCollection(
-  input: CollectionInput
+  input: CollectionInput,
+  parentId: number | null = null
 ): Promise<({ ok: true; id: number } & Shelf) | { ok: false; error: string }> {
   const db = boardDb()
   if (!db) return { ok: false, error: 'Not set up yet' }
   return (
     ratingError(input) ??
-    logged('collection:create', { ...input }, dropping(createCollection(db, input)), (result) => ({
-      id: result.id,
-    }))
+    logged(
+      'collection:create',
+      { ...input, parentId },
+      dropping(createCollection(db, input, parentId)),
+      (result) => ({ id: result.id })
+    )
   )
 }
 

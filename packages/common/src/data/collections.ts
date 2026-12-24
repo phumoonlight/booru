@@ -50,8 +50,19 @@ export type Collection = {
   rating: Rating
   /** A shelf of generated images — what the AI board was, as a fact about a shelf. */
   is_ai: boolean
+  /** The shelf this one sits inside, or null for a shelf on the list (0017). One level:
+   *  a sub collection has no subs of its own. */
+  parent_id: number | null
+  parent_name: string | null
+  parent_mark: string | null
+  /** The parent's tier, which a sub collection is behind as well as its own. */
+  parent_rating: Rating | null
+  /** Its own images only — a sub collection's are counted on the sub collection. */
   post_count: number
-  /** The newest post's `file_name`, or null for a shelf with nothing on it — the cover. */
+  /** Visible sub collections, drawn above the images on this shelf's page. */
+  sub_count: number
+  /** The newest post's `file_name`, or null for a shelf with nothing on it — the cover. A
+   *  parent with nothing of its own takes the newest image in its sub collections. */
   cover_file_name: string | null
   cover_file_ext: string | null
   updated_at: string
@@ -81,26 +92,58 @@ const postColumns = (db: Db) => db`
   p.source_url, p.view_count,
   to_char(p.created_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at`
 
-const shelfColumns = (db: Db) => db`
+/**
+ * A shelf's columns, over `c` (the shelf), `pc` (its parent, left-joined) and `p` (its own
+ * images, left-joined and grouped). `visible` bounds what is counted and shown of its sub
+ * collections, so a General parent's card never wears an R-18 child's cover; `hideEmpty`
+ * leaves empty ones out of `sub_count`, as they are left off the parent's page.
+ */
+const shelfColumns = (db: Db, visible: string[], hideEmpty = false) => db`
   c.id,
   c.name,
   c.mark,
   c.rating,
   c.is_ai,
+  c.parent_id,
+  pc.name as parent_name,
+  pc.mark as parent_mark,
+  pc.rating as parent_rating,
   count(p.id)::int as post_count,
-  (array_agg(p.file_name order by p.id desc))[1] as cover_file_name,
-  (array_agg(p.file_ext  order by p.id desc))[1] as cover_file_ext,
+  (select count(*)::int from ${db(collections)} k
+    where k.parent_id = c.id and k.rating = any(${visible}::text[])
+      and (${hideEmpty}::bool = false
+           or exists (select 1 from ${db(posts)} kp where kp.collection_id = k.id))) as sub_count,
+  coalesce((array_agg(p.file_name order by p.id desc))[1], ${childCover(db, visible, 'file_name')})
+    as cover_file_name,
+  coalesce((array_agg(p.file_ext  order by p.id desc))[1], ${childCover(db, visible, 'file_ext')})
+    as cover_file_ext,
   to_char(c.updated_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at`
 
+/** The images in `c`'s visible sub collections, from `kp` — what a parent holding only sub
+ *  collections falls back to for a cover, and what keeps it from being hidden as empty. */
+const childImages = (db: Db, visible: string[]) => db`
+  from ${db(posts)} kp
+  join ${db(collections)} k on k.id = kp.collection_id
+ where k.parent_id = c.id and k.rating = any(${visible}::text[])`
+
+const childCover = (db: Db, visible: string[], column: 'file_name' | 'file_ext') => db`
+  (select kp.${db(column)} ${childImages(db, visible)} order by kp.id desc limit 1)`
+
+/** The parent, for every read that names a shelf. */
+const parentJoin = (db: Db) => db`left join ${db(collections)} pc on pc.id = c.parent_id`
+
 /**
- * The image's shelf is one the caller may see — as a condition on a row aliased `p`. In the
+ * The image's shelf is one the caller may see — as a condition on a row aliased `p`. A sub
+ * collection's parent must be visible too: its own rating narrows and never lifts. In the
  * query rather than left to the page, because both feeds are actions anybody can call with
  * any cursor or id: a restricted shelf's images must not be one request away from the
  * notice.
  */
 const shelfVisible = (db: Db, allowed: string[]) => db`
   exists (select 1 from ${db(collections)} s
-           where s.id = p.collection_id and s.rating = any(${allowed}::text[]))`
+            left join ${db(collections)} sp on sp.id = s.parent_id
+           where s.id = p.collection_id and s.rating = any(${allowed}::text[])
+             and (sp.id is null or sp.rating = any(${allowed}::text[])))`
 
 /** `%` and `_` are wildcards to `ilike`, and a shelf called `100%` should find itself. */
 function containing(needle: string): string {
@@ -129,28 +172,40 @@ export async function listCollections(
     visibleRatings,
     hideEmpty = false,
     filter = {},
+    parentId,
   }: {
     visibleRatings?: readonly Rating[]
     hideEmpty?: boolean
     filter?: CollectionListFilter
+    /** `null` is the shelf list — no sub collections; an id is that shelf's sub
+     *  collections; left out is every shelf, which the desktop app and the sitemap want. */
+    parentId?: number | null
   } = {}
 ): Promise<Collection[]> {
   const visible = [...(visibleRatings ?? RATINGS)]
   const allowed = filter.rating ? visible.filter((rating) => rating === filter.rating) : visible
   const name = filter.name?.trim() ? containing(filter.name.trim()) : null
   const isAi = filter.isAi ?? null
+  const scope = parentId === undefined ? 'any' : parentId === null ? 'top' : 'in'
+  const parent = typeof parentId === 'number' ? parentId : null
 
   // `array_agg(… order by p.id desc)[1]` rather than a lateral join: the group is already
   // being formed for the count, and taking its first element costs nothing more.
   return await db<Collection[]>`
-    select ${shelfColumns(db)}
+    select ${shelfColumns(db, visible, hideEmpty)}
       from ${db(collections)} c
+      ${parentJoin(db)}
       left join ${db(posts)} p on p.collection_id = c.id
      where c.rating = any(${allowed}::text[])
+       and (pc.id is null or pc.rating = any(${visible}::text[]))
+       and (${scope}::text = 'any'
+            or (${scope}::text = 'top' and c.parent_id is null)
+            or (${scope}::text = 'in' and c.parent_id = ${parent}::int))
        and (${name}::text is null or c.name ilike ${name}::text)
        and (${isAi}::bool is null or c.is_ai = ${isAi}::bool)
-     group by c.id
-    having (${hideEmpty}::bool = false or count(p.id) > 0)
+     group by c.id, pc.id
+    having (${hideEmpty}::bool = false or count(p.id) > 0
+            or exists (select 1 ${childImages(db, visible)}))
      order by c.updated_at desc, c.id desc`
 }
 
@@ -159,16 +214,18 @@ export async function listCollections(
  *
  * **Not filtered on the shelf's rating**, where the list is: a page reached by its own URL
  * answers a restricted shelf with the notice rather than a 404, and it needs the row to
- * know which it is.
+ * know which it is — `shelfRestricted` (`@common/collections`) reads its parent's too. Its
+ * `sub_count` and fallback cover count every tier, the desktop's view.
  */
 export async function getCollection(db: Db, id: number): Promise<Collection | null> {
   return first(
     await db<Collection[]>`
-      select ${shelfColumns(db)}
+      select ${shelfColumns(db, [...RATINGS])}
         from ${db(collections)} c
+        ${parentJoin(db)}
         left join ${db(posts)} p on p.collection_id = c.id
        where c.id = ${id}
-       group by c.id`
+       group by c.id, pc.id`
   )
 }
 
@@ -241,7 +298,9 @@ export async function listLatestCollectionPosts(
       select ${postColumns(db)}, c.rating, c.is_ai
         from ${db(posts)} p
         join ${db(collections)} c on c.id = p.collection_id
+        ${parentJoin(db)}
        where c.rating = any(${allowed}::text[])
+         and (pc.id is null or pc.rating = any(${allowed}::text[]))
          and (${after ?? null}::int is null or p.id < ${after ?? null}::int)
        order by p.id desc
        limit ${perPage + 1}`

@@ -85,6 +85,12 @@ function CollectionCard({ collection }: { collection: Collection }) {
         </span>
         <span className="text-xs text-muted">
           {collection.post_count} image{collection.post_count === 1 ? '' : 's'}
+          {collection.sub_count > 0 && (
+            <>
+              {' '}
+              · {collection.sub_count} sub collection{collection.sub_count === 1 ? '' : 's'}
+            </>
+          )}
           {collection.is_ai && <span aria-label="AI-generated"> · 🤖 AI</span>}
         </span>
       </div>

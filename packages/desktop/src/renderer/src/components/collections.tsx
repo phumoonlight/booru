@@ -28,8 +28,18 @@ import { CollectionView } from './collection-view'
  *  it is a fact about a session. */
 let opened: number | null = null
 
+/** The last list read, kept beside `opened` for the same reason. Coming back to an open sub
+ *  collection used to start from an empty list, and ⬅️ pressed before the read landed did not
+ *  know the parent and went to the shelf list instead. Starting from the last answer, the
+ *  open shelf's row — and so its parent — is there from the first frame. */
+let held: Collection[] = []
+
 export function Collections({ siteUrl }: { siteUrl: string }) {
-  const [collections, setCollections] = useState<Collection[]>([])
+  const [collections, setCollectionsState] = useState<Collection[]>(held)
+  const setCollections = useCallback((rows: Collection[]) => {
+    held = rows
+    setCollectionsState(rows)
+  }, [])
   const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState<number | null>(opened)
 
@@ -41,7 +51,7 @@ export function Collections({ siteUrl }: { siteUrl: string }) {
     setLoading(true)
     setCollections(await window.api.listCollections(force))
     setLoading(false)
-  }, [])
+  }, [setCollections])
 
   useEffect(() => {
     let alive = true
@@ -53,7 +63,7 @@ export function Collections({ siteUrl }: { siteUrl: string }) {
     return () => {
       alive = false
     }
-  }, [])
+  }, [setCollections])
 
   const show = (id: number | null) => {
     opened = id
@@ -75,8 +85,14 @@ export function Collections({ siteUrl }: { siteUrl: string }) {
         // a menu per tile would be a read per tile.
         collections={collections}
         siteUrl={siteUrl}
+        onOpen={show}
+        onCreated={(id) => {
+          void refresh()
+          show(id)
+        }}
         onBack={() => {
-          show(null)
+          // A sub collection's way back is its parent, the page it was opened from.
+          show(collection?.parent_id ?? null)
           // The list is holding a count and a cover that this shelf may have just changed,
           // and the way out is the one moment it is worth re-reading.
           void refresh()

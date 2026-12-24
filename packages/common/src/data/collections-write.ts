@@ -35,8 +35,8 @@ function readCollectionFields(input: CollectionInput): CollectionFields | { erro
 }
 
 /**
- * Names a new shelf, with its mark, its rating and whether it is an AI one. There is no cover to pick and nothing to
- * file it under.
+ * Names a new shelf, with its mark, its rating and whether it is an AI one — on the shelf
+ * list, or inside `parentId` as a sub collection. There is no cover to pick.
  *
  * A duplicate is the one failure worth wording, and it is caught rather than asked about
  * first: the unique index on `lower(name)` is what actually decides, so a check-then-insert
@@ -44,18 +44,35 @@ function readCollectionFields(input: CollectionInput): CollectionFields | { erro
  */
 export async function createCollection(
   db: Db,
-  input: CollectionInput
+  input: CollectionInput,
+  parentId: number | null = null
 ): Promise<CollectionOutcome<{ id: number } & CollectionFields>> {
   const read = readCollectionFields(input)
   if ('error' in read) return { ok: false, error: read.error }
 
+  // One level (0017): a sub collection holds images, never more sub collections. Asked
+  // first rather than enforced by the schema, so the refusal can be worded.
+  if (parentId !== null) {
+    const [parent] = await db<{ parent_id: number | null }[]>`
+      select parent_id from ${db(collections)} where id = ${parentId}`
+    if (!parent) return { ok: false, error: 'No such collection.' }
+    if (parent.parent_id !== null) {
+      return { ok: false, error: 'A sub collection cannot hold sub collections of its own.' }
+    }
+  }
+
   try {
     const [row] = await db<{ id: number }[]>`
-      insert into ${db(collections)} ${db(read)} returning id`
+      insert into ${db(collections)} ${db({ ...read, parent_id: parentId })} returning id`
+    // A new sub collection is something that happened to its parent.
+    if (parentId !== null) await touchCollection(db, parentId)
     return { ok: true, id: row.id, ...read }
   } catch (error) {
     if (isUniqueViolation(error)) {
-      return { ok: false, error: `There is already a collection called ${read.name}.` }
+      return {
+        ok: false,
+        error: `There is already a collection called ${read.name}${parentId === null ? '' : ' here'}.`,
+      }
     }
     throw error
   }
@@ -101,8 +118,9 @@ export async function updateCollection(
  * in words somebody can act on, rather than handing back a constraint name.
  */
 export async function deleteCollection(db: Db, id: number): Promise<CollectionOutcome> {
-  const [row] = await db<{ count: number }[]>`
-    select count(*)::int as count from ${db(posts)} where collection_id = ${id}`
+  const [row] = await db<{ count: number; subs: number }[]>`
+    select (select count(*)::int from ${db(posts)} where collection_id = ${id}) as count,
+           (select count(*)::int from ${db(collections)} where parent_id = ${id}) as subs`
   const held = row?.count ?? 0
   if (held > 0) {
     return {
@@ -110,10 +128,21 @@ export async function deleteCollection(db: Db, id: number): Promise<CollectionOu
       error: `That collection still holds ${held} image${held === 1 ? '' : 's'}. Delete them first.`,
     }
   }
+  // The same rule for a parent (0017): `parent_id` has no cascade either.
+  const subs = row?.subs ?? 0
+  if (subs > 0) {
+    return {
+      ok: false,
+      error: `That collection still holds ${subs} sub collection${subs === 1 ? '' : 's'}. Delete them first.`,
+    }
+  }
 
-  const gone = await db<{ id: number }[]>`
-    delete from ${db(collections)} where id = ${id} returning id`
-  return gone.length > 0 ? { ok: true } : { ok: false, error: 'No such collection.' }
+  const gone = await db<{ parent_id: number | null }[]>`
+    delete from ${db(collections)} where id = ${id} returning parent_id`
+  if (gone.length === 0) return { ok: false, error: 'No such collection.' }
+  // A sub collection gone is something that happened to its parent.
+  if (gone[0].parent_id !== null) await touchCollection(db, gone[0].parent_id)
+  return { ok: true }
 }
 
 export type CollectionPostFields = {
@@ -288,5 +317,10 @@ export async function moveCollectionPosts(
  * collection, and neither is correcting one image's source.
  */
 export async function touchCollection(db: Db, id: number): Promise<void> {
-  await db`update ${db(collections)} set updated_at = now() where id = ${id}`
+  // A sub collection's parent too (0017): its card's count and cover can follow from what
+  // happened inside, and it is the one on the list whose place should say so.
+  await db`
+    update ${db(collections)} set updated_at = now()
+     where id = ${id}
+        or id = (select parent_id from ${db(collections)} where id = ${id})`
 }

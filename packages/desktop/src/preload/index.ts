@@ -37,7 +37,8 @@ const api: PostAppApi = {
   getSiteState: () => ipcRenderer.invoke('site:state'),
   saveSiteState: (input) => ipcRenderer.invoke('site:save', input),
   listCollections: (force) => ipcRenderer.invoke('collections:list', force === true),
-  createCollection: (input) => ipcRenderer.invoke('collections:create', input),
+  createCollection: (input, parentId) =>
+    ipcRenderer.invoke('collections:create', input, parentId ?? null),
   editCollection: (id, input) => ipcRenderer.invoke('collections:edit', id, input),
   deleteCollection: (id) => ipcRenderer.invoke('collections:delete', id),
   listCollectionPosts: (options) => ipcRenderer.invoke('collections:posts', options),

@@ -16,11 +16,13 @@ import {
   getCollection,
   listCollectionPosts,
   listCollections,
+  listSubCollections,
 } from '@/lib/data/collections'
 import { listCollectionTags } from '@/lib/data/collection-tags'
 import {
   collectionHref,
   collectionsHref,
+  shelfRestricted,
   type CollectionListFilter,
   type CollectionTagFilter,
 } from '@common/collections'
@@ -104,14 +106,17 @@ export async function CollectionPage({ id, filter }: { id: string; filter: Colle
   if (!collection) notFound()
 
   // The shelf's own rating, gated like a post's page: its URL is reachable without the
-  // list that leaves it out, and the notice rather than a 404 is what a post does.
-  if (isRestricted(collection.rating) && !(await isNsfwEnabled())) {
+  // list that leaves it out, and the notice rather than a 404 is what a post does. A sub
+  // collection is behind its parent's rating as well.
+  if (shelfRestricted(collection) && !(await isNsfwEnabled())) {
     return <RestrictedNotice />
   }
 
-  const [{ posts, hasMore }, shelfTags] = await Promise.all([
+  const [{ posts, hasMore }, shelfTags, subs] = await Promise.all([
     listCollectionPosts(collectionId, { perPage: COLLECTION_PAGE_SIZE, ...filter }),
     listCollectionTags(collectionId),
+    // Only a top-level shelf can hold any, and a filtered page is about its own images.
+    collection.parent_id === null && !filtered ? listSubCollections(collectionId) : [],
   ])
 
   return (
@@ -127,6 +132,16 @@ export async function CollectionPage({ id, filter }: { id: string; filter: Colle
           🗂️ Collections
           <NavProgress />
         </Link>
+        {collection.parent_id !== null && (
+          <Link
+            href={collectionHref(collection.parent_id)}
+            className="text-sm text-muted hover:text-foreground hover:underline"
+          >
+            / {collection.parent_mark && <span className="mr-1">{collection.parent_mark}</span>}
+            {collection.parent_name}
+            <NavProgress />
+          </Link>
+        )}
         <h1 className="text-lg font-bold tracking-tight">
           {collection.mark && <span className="mr-1.5">{collection.mark}</span>}
           {collection.name}
@@ -141,9 +156,13 @@ export async function CollectionPage({ id, filter }: { id: string; filter: Colle
         </span>
       </div>
 
+      {/* Sub collections first: they are the shelf's way further in, and the images below
+          are what is left on the shelf itself. */}
+      {subs.length > 0 && <CollectionShelf collections={subs} />}
+
       <CollectionTagBar collectionId={collectionId} tags={shelfTags} filter={filter} />
 
-      {posts.length === 0 ? (
+      {posts.length === 0 && subs.length > 0 && !filtered ? null : posts.length === 0 ? (
         <p className="rounded-lg border border-border bg-surface px-4 py-10 text-center text-sm text-muted">
           {!filtered ? (
             'Nothing in this collection.'
@@ -193,7 +212,7 @@ export async function collectionMetadata(
 
   // Titled like nothing in particular, for the reason a restricted post's metadata is: an
   // unfurl is the reader who has not asked, and the name alone can say plenty.
-  if (isRestricted(collection.rating)) {
+  if (shelfRestricted(collection)) {
     const hidden = !(await isNsfwEnabled())
     return {
       title: hidden ? 'Collection' : collection.name,

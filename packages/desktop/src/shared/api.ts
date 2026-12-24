@@ -245,8 +245,9 @@ export type PostAppApi = {
    * the one press that means "ask the board again".
    */
   listCollections: (force?: boolean) => Promise<Collection[]>
-  /** Names a new shelf. A duplicate name is the one failure worth wording. */
-  createCollection: (input: CollectionInput) => Promise<CollectionNamed>
+  /** Names a new shelf — inside `parentId` as a sub collection, when given. A duplicate name
+   *  is the one failure worth wording. */
+  createCollection: (input: CollectionInput, parentId?: number) => Promise<CollectionNamed>
   /** Its name, mark, rating and AI flag, answering with each as stored. */
   editCollection: (id: number, input: CollectionInput) => Promise<CollectionEdited>
   /** Refused while the shelf still holds anything — the whole rule of the feature. */

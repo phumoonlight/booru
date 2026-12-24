@@ -3,6 +3,12 @@ import type { Collection } from '../../../shared/api'
 import { FIELD } from './panel'
 import { shelfTitle } from './collection-form'
 
+/** A sub collection named with its parent in front, so two `Part 1`s are told apart. */
+const shelfPath = (collection: Collection) =>
+  collection.parent_name
+    ? `${shelfTitle({ name: collection.parent_name, mark: collection.parent_mark })} › ${shelfTitle(collection)}`
+    : shelfTitle(collection)
+
 /**
  * A box that finds a shelf by typing, where a `<select>` made you scroll fifty names. It
  * matches the way the shelf list's search does — the mark and name anywhere, or `#id` — and
@@ -36,7 +42,7 @@ export function ShelfPicker({
         ? collections
         : collections.filter(
             (collection) =>
-              shelfTitle(collection).toLowerCase().includes(needle) ||
+              shelfPath(collection).toLowerCase().includes(needle) ||
               `#${collection.id}` === needle
           ),
     [collections, needle]
@@ -59,7 +65,7 @@ export function ShelfPicker({
         role="combobox"
         aria-expanded={open}
         aria-label="Move to collection"
-        value={open ? text : picked ? shelfTitle(picked) : ''}
+        value={open ? text : picked ? shelfPath(picked) : ''}
         placeholder="Move to…"
         spellCheck={false}
         onFocus={() => {
@@ -115,7 +121,7 @@ export function ShelfPicker({
                   index === active ? 'bg-surface text-foreground' : 'text-muted'
                 }`}
               >
-                <span className="truncate">{shelfTitle(collection)}</span>
+                <span className="truncate">{shelfPath(collection)}</span>
                 <span className="shrink-0 text-[11px] text-muted">#{collection.id}</span>
               </li>
             ))

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { collectionHref, cycleCollectionTag } from '@common/collections'
+import { collectionHref, cycleCollectionTag, shelfRating } from '@common/collections'
 import { RATING_COLOR, RATING_LABEL, tagLabel } from '@common/search'
 import type { Collection, CollectionPost } from '../../../shared/api'
 import { BUTTON, BUTTON_SM, buttonToggle } from './buttons'
@@ -11,6 +11,7 @@ import { ImageCard, ImagePanel } from './collection-image'
 import { StagingBox, useStaging } from './collection-staging'
 import { ManageBar } from './collection-manage'
 import { TagBar, useShelfTags } from './collection-tags'
+import { SubCollections } from './collection-subs'
 
 /** A screenful, and what Load more adds. The window is wider than a phone and these are
  *  small tiles, so it is larger than the website's. */
@@ -36,12 +37,18 @@ export function CollectionView({
   collection,
   collections,
   siteUrl,
+  onOpen,
+  onCreated,
   onBack,
 }: {
   collectionId: number
   collection: Collection | undefined
   collections: Collection[]
   siteUrl: string
+  /** Open another shelf — a sub collection of this one. */
+  onOpen: (id: number) => void
+  /** A sub collection was just named here; the list has to be read again to hold it. */
+  onCreated: (id: number) => void
   onBack: () => void
 }) {
   // What an edit here stored, over the row the list was holding — which is not re-read
@@ -51,6 +58,10 @@ export function CollectionView({
     'name' | 'mark' | 'rating' | 'is_ai'
   > | null>(null)
   const shelf = edited ?? collection
+  // The tier the website shows it at: a sub collection of an R-18 shelf is R-18 whatever its
+  // own rating says (0017), and drawing General here would mislead.
+  const rating =
+    shelf && shelfRating({ rating: shelf.rating, parent_rating: collection?.parent_rating })
   const name = shelf?.name ?? 'Collection'
   const [posts, setPosts] = useState<CollectionPost[]>([])
   const [hasMore, setHasMore] = useState(false)
@@ -61,6 +72,11 @@ export function CollectionView({
 
   const [renaming, setRenaming] = useState(false)
   const closeRenaming = useCallback(() => setRenaming(false), [])
+  const subs = collections.filter((row) => row.parent_id === collectionId)
+  // Only a top-level shelf can hold sub collections (0017).
+  const canNest = collection !== undefined && collection.parent_id === null
+  const [nesting, setNesting] = useState(false)
+  const closeNesting = useCallback(() => setNesting(false), [])
   // The upload box is shut until asked for: most visits to a shelf are to look at it, and a
   // drop zone the width of the screen is the first thing on it otherwise.
   const [uploading, setUploading] = useState(false)
@@ -176,7 +192,10 @@ export function CollectionView({
       <div className="mx-auto flex w-full max-w-[1800px] flex-col gap-4 px-4 pt-4 pb-25">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <button type="button" onClick={onBack} className={BUTTON_SM}>
-            <span aria-hidden>⬅️</span> Collections
+            <span aria-hidden>⬅️</span>{' '}
+            {collection?.parent_name
+              ? shelfTitle({ name: collection.parent_name, mark: collection.parent_mark })
+              : 'Collections'}
           </button>
           <h1 className="text-lg font-bold tracking-tight">
             {shelf ? shelfTitle(shelf) : name}
@@ -188,8 +207,15 @@ export function CollectionView({
             </span>
           )}
           {shelf && (
-            <span className={`text-xs ${RATING_COLOR[shelf.rating]}`}>
-              {RATING_LABEL[shelf.rating]}
+            <span
+              className={`text-xs ${RATING_COLOR[rating ?? shelf.rating]}`}
+              title={
+                rating !== shelf.rating
+                  ? `${RATING_LABEL[shelf.rating]} itself — ${RATING_LABEL[rating ?? shelf.rating]} from the collection it is inside`
+                  : undefined
+              }
+            >
+              {RATING_LABEL[rating ?? shelf.rating]}
             </span>
           )}
           <span className="text-xs text-muted">
@@ -208,6 +234,16 @@ export function CollectionView({
             >
               <span aria-hidden>🗂️</span> Manage
             </button>
+            {canNest && (
+              <button
+                type="button"
+                onClick={() => setNesting((was) => !was)}
+                aria-pressed={nesting}
+                className={buttonToggle(nesting)}
+              >
+                <span aria-hidden>➕</span> Sub collection
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setUploading((was) => !was)}
@@ -273,6 +309,15 @@ export function CollectionView({
             />
           </Modal>
         )}
+
+        <SubCollections
+          subs={subs}
+          naming={nesting}
+          onCloseNaming={closeNesting}
+          parent={collection}
+          onOpen={onOpen}
+          onCreated={onCreated}
+        />
 
         <TagBar
           collectionId={collectionId}

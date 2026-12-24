@@ -83,11 +83,13 @@ when the boards' images were moved onto them.
 | `mark` | `text` | `0011`. Free prefix text drawn before the name — an emoji, `[WIP]`. `readCollectionMark`, 12 graphemes; null for none |
 | `rating` | `text not null default 'g'` | `0011`. `g` \| `r` — General and R-18, and **the rating of every image on the shelf**, which has none of its own since `0012`. Restricted, the shelf is behind the NSFW setting |
 | `is_ai` | `boolean not null default false` | `0012`. A shelf of generated images — what the AI board was, as a fact about a shelf. The website's shelf search filters on it; nothing else reads it |
+| `parent_id` | `integer references collections` | `0017`. The shelf a sub collection sits inside; null for one on the list. One level — `createCollection` refuses a sub collection as a parent. No cascade: a parent holding a sub collection cannot be deleted. A sub collection is hidden whenever its parent's rating is |
 | `created_at` | `timestamptz not null default now()` | |
 | `updated_at` | `timestamptz not null default now()` | what the list is ordered by |
 
-`collections_name_key` is `unique (lower(name))` — `Sketches` and `sketches` are one shelf
-spelled two ways, and refusing the second is the useful answer. `collections_updated_idx` is
+`collections_name_key` is `unique (coalesce(parent_id, 0), lower(name))` since `0017` —
+`Sketches` and `sketches` are one shelf spelled two ways among siblings, and refusing the
+second is the useful answer; `Part 1` under two shelves is two shelves. `collections_updated_idx` is
 `(updated_at desc, id desc)`, the list's own order.
 
 **`updated_at` is maintained in TypeScript** (`@common/data/collections-write.ts`): every

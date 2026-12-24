@@ -82,10 +82,13 @@ export function registerCollectionIpc(): void {
     readCollections(force === true)
   )
 
-  ipcMain.handle('collections:create', async (_event, raw: unknown) => {
+  ipcMain.handle('collections:create', async (_event, raw: unknown, parent: unknown) => {
     const parsed = collectionSchema.safeParse(raw)
     if (!parsed.success) return { ok: false as const, error: 'Type a name for the collection.' }
-    return makeCollection(parsed.data as CollectionInput)
+    // Absent or null is the shelf list; an id makes a sub collection inside it.
+    const parentId = parent == null ? null : postIdSchema.safeParse(parent)
+    if (parentId !== null && !parentId.success) return { ok: false as const, error: 'No such collection' }
+    return makeCollection(parsed.data as CollectionInput, parentId?.data ?? null)
   })
 
   ipcMain.handle('collections:edit', async (_event, id: unknown, raw: unknown) => {

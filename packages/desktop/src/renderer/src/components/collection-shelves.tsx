@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
-import { RATING_COLOR, RATING_LABEL, RESTRICTED_RATINGS } from '@common/search'
+import { RATING_COLOR, RATING_LABEL } from '@common/search'
+import { shelfRating, shelfRestricted } from '@common/collections'
 import type { Collection } from '../../../shared/api'
 import { BUTTON, buttonToggle } from './buttons'
 import { FIELD } from './panel'
@@ -72,17 +73,22 @@ export function ShelfList({
   // called. Case-insensitive, and anywhere in the name, as the website's is.
   const needle = query.trim().toLowerCase()
   const filtered = needle !== '' || onlyR18 || onlyAi
+  // The list is the top-level shelves; a sub collection is on its parent's page (0017).
+  // A search reaches into the sub collections too — one is otherwise only found by
+  // remembering which shelf it is inside — and its card names the parent.
+  const top = useMemo(() => collections.filter((row) => row.parent_id === null), [collections])
+  const searched = needle !== '' ? collections : top
   const shown = useMemo(
     () =>
-      collections.filter(
+      searched.filter(
         (collection) =>
-          (!onlyR18 || RESTRICTED_RATINGS.includes(collection.rating)) &&
+          (!onlyR18 || shelfRestricted(collection)) &&
           (!onlyAi || collection.is_ai) &&
           (needle === '' ||
             shelfTitle(collection).toLowerCase().includes(needle) ||
             `#${collection.id}` === needle)
       ),
-    [collections, needle, onlyR18, onlyAi]
+    [searched, needle, onlyR18, onlyAi]
   )
 
   return (
@@ -96,8 +102,8 @@ export function ShelfList({
             {loading
               ? 'reading…'
               : !filtered
-                ? `${collections.length} collection${collections.length === 1 ? '' : 's'}`
-                : `${shown.length} of ${collections.length}`}
+                ? `${top.length} collection${top.length === 1 ? '' : 's'}`
+                : `${shown.length} of ${searched.length}`}
           </span>
         </div>
         {/* A form, so Enter is the submit. The ✕ sits inside the box rather than beside it,
@@ -206,7 +212,11 @@ export function ShelfList({
           <ul className="grid grid-cols-[repeat(auto-fill,322px)] justify-center gap-0.5">
             {shown.slice(0, limit).map((collection) => (
               <li key={collection.id}>
-                <ShelfCard collection={collection} onOpen={() => onOpen(collection.id)} />
+                <ShelfCard
+                  collection={collection}
+                  withParent
+                  onOpen={() => onOpen(collection.id)}
+                />
               </li>
             ))}
           </ul>
@@ -225,7 +235,18 @@ export function ShelfList({
   )
 }
 
-function ShelfCard({ collection, onOpen }: { collection: Collection; onOpen: () => void }) {
+export function ShelfCard({
+  collection,
+  withParent = false,
+  onOpen,
+}: {
+  collection: Collection
+  /** Name the parent above a sub collection's title — on the list, where a search found it;
+   *  not on the parent's own page, which already says. */
+  withParent?: boolean
+  onOpen: () => void
+}) {
+  const rating = shelfRating(collection)
   const { cover_file_name: cover, cover_file_ext: coverExt } = collection
   const images = `${collection.post_count} image${collection.post_count === 1 ? '' : 's'}`
   const [box, drawn] = useDrawnBox<HTMLDivElement>()
@@ -262,10 +283,16 @@ function ShelfCard({ collection, onOpen }: { collection: Collection; onOpen: () 
         )}
       </div>
       <span className="flex flex-col gap-0.5 px-1.5 py-1">
+        {withParent && collection.parent_name && (
+          <span className="truncate text-[11px] text-muted">
+            {shelfTitle({ name: collection.parent_name, mark: collection.parent_mark })} ›
+          </span>
+        )}
         <span className="line-clamp-2 text-xs font-semibold">{shelfTitle(collection)}</span>
         <span className="flex items-center justify-between gap-1 text-[11px]">
           <span className="text-muted">
             #{collection.id} · {images}
+            {collection.sub_count > 0 && ` · ${collection.sub_count} sub`}
             {collection.is_ai && (
               <span aria-label="AI" title="Generated images">
                 {' '}
@@ -273,8 +300,11 @@ function ShelfCard({ collection, onOpen }: { collection: Collection; onOpen: () 
               </span>
             )}
           </span>
-          <span className={RATING_COLOR[collection.rating]}>
-            {RATING_LABEL[collection.rating]}
+          <span
+            className={RATING_COLOR[rating]}
+            title={rating !== collection.rating ? 'From the collection it is inside' : undefined}
+          >
+            {RATING_LABEL[rating]}
           </span>
         </span>
       </span>

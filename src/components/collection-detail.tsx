@@ -15,9 +15,9 @@ import {
 } from '@/lib/data/collections'
 import { listPostTags } from '@/lib/data/collection-tags'
 import { TagMark } from '@/components/tag-mark'
-import { collectionHref, collectionPostHref } from '@common/collections'
+import { collectionHref, collectionPostHref, shelfRestricted } from '@common/collections'
 import { collectionImageUrl, collectionThumbUrl } from '@/lib/images'
-import { isRestricted, RATING_COLOR, RATING_LABEL, tagLabel } from '@common/search'
+import { RATING_COLOR, RATING_LABEL, tagLabel } from '@common/search'
 import { SITE_NAME } from '@/config'
 
 /**
@@ -50,7 +50,7 @@ export async function collectionPostMetadata(id: string): Promise<Metadata> {
   const canonical = collectionPostHref(post.collection_id, post.id)
   const collection = await getCollection(post.collection_id)
 
-  if (collection && isRestricted(collection.rating) && !(await isNsfwEnabled())) {
+  if (collection && shelfRestricted(collection) && !(await isNsfwEnabled())) {
     return {
       title: 'Collection image',
       description: 'Turn on NSFW in Settings to see it.',
@@ -104,7 +104,7 @@ export async function CollectionDetail({ id }: { id: string }) {
   // for a page that showed nothing.
   const collection = await getCollection(post.collection_id)
   if (!collection) notFound()
-  if (isRestricted(collection.rating) && !(await isNsfwEnabled())) {
+  if (shelfRestricted(collection) && !(await isNsfwEnabled())) {
     return <RestrictedNotice />
   }
 

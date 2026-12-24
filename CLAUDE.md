@@ -259,6 +259,13 @@ of image on the board.
   as well as the feature does: one name is one pair of stored objects, so two rows would be
   two rows that break each other on delete. Staging says so before anything is uploaded,
   and names the shelf — "already in Ukiyo-e studies" is a refusal somebody can act on.
+- **A shelf may hold sub collections** (0017, `collections.parent_id`), one level deep: a
+  sub collection is a shelf in every way but where it is listed — off `/collections` and the
+  desktop list, drawn as cards above its parent's images instead (`listCollections`'
+  `parentId`: `null` the list, an id its children, absent every shelf). It is behind its
+  parent's rating as well as its own (`shelfVisible`, `shelfRestricted`); names are unique
+  among siblings; a parent holding one cannot be deleted. A parent with nothing of its own
+  takes its cover from its sub collections and is not hidden as empty.
 - **The cover is derived, not stored**: the newest image on the shelf. A `cover_post_id`
   would be a circular foreign key, a null to handle on every delete and a picker nobody
   asked for, to answer a question the newest image already answers.
@@ -558,7 +565,8 @@ Full reference: [docs/database-schema.md](docs/database-schema.md).
   count columns, and leaving the tag vocabulary in place — `0013_collection_tags.sql`,
   a shelf's own tags, `0014_drop_artists.sql`, the artist list's three tables, and
   `0015_collection_post_source_idx.sql`, a hash index on an image's source, and
-  `0016_collection_tag_group.sql`, a shelf tag's optional group. Schema
+  `0016_collection_tag_group.sql`, a shelf tag's optional group, and
+  `0017_sub_collections.sql`, `collections.parent_id`. Schema
   changes from
   here are **always** a new numbered file, never a dashboard edit and never an edit to the
   baseline once pushed anywhere real. `scripts/migrate.mjs` applies each inside a

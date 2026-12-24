@@ -46,6 +46,19 @@ export const listCollections = cache(async (filter: CollectionListFilter = {}) =
         visibleRatings: await visibleRatings(),
         hideEmpty: true,
         filter,
+        // The list is the top-level shelves; a sub collection is found on its parent's page.
+        parentId: null,
+      })
+    : []
+)
+
+/** A shelf's sub collections, drawn above its images — empty ones hidden, as on the list. */
+export const listSubCollections = cache(async (parentId: number) =>
+  (await serving())
+    ? read.listCollections(db(), {
+        visibleRatings: await visibleRatings(),
+        hideEmpty: true,
+        parentId,
       })
     : []
 )

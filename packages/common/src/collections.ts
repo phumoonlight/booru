@@ -12,7 +12,7 @@
  * cycle.
  */
 
-import { asRating, RATING_NAME, type Rating } from '@common/search'
+import { asRating, isRestricted, RATING_NAME, type Rating } from '@common/search'
 import { markColor, parseTagInput } from '@common/tags'
 
 /**
@@ -182,6 +182,21 @@ export function cycleCollectionTag(
  */
 export function collectionPostHref(collectionId: number, postId: number): string {
   return `${COLLECTIONS_PATH}/${collectionId}/${postId}`
+}
+
+type RatedShelf = { rating: Rating; parent_rating?: Rating | null }
+
+/** The tier a shelf is actually shown at — its own, or for a sub collection its parent's
+ *  when that one is restricted (0017): a sub collection's rating narrows and never lifts. */
+export function shelfRating(shelf: RatedShelf): Rating {
+  return shelf.parent_rating != null && isRestricted(shelf.parent_rating)
+    ? shelf.parent_rating
+    : shelf.rating
+}
+
+/** Whether a shelf is behind the NSFW setting, its parent's rating included. */
+export function shelfRestricted(shelf: RatedShelf): boolean {
+  return isRestricted(shelfRating(shelf))
 }
 
 /** As long a name as the shelf card can draw without wrapping to three lines. */
