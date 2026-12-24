@@ -145,6 +145,68 @@ export async function deleteCollection(db: Db, id: number): Promise<CollectionOu
   return { ok: true }
 }
 
+/**
+ * Moves a shelf inside another, or out to the shelf list with `parentId` null (0017).
+ *
+ * The one-level rule is checked here, in the transaction that writes it: a shelf cannot sit
+ * inside itself, inside a sub collection, or become one while it holds sub collections of
+ * its own. The row is locked first, so a sub collection made under it at the same moment
+ * waits rather than slipping in two levels deep.
+ *
+ * **Both parents are touched**, the one it left and the one it arrived in — the reason a
+ * move of images touches both shelves. Nothing about its images or tags changes: those
+ * belong to the shelf, wherever it is listed.
+ */
+export async function setCollectionParent(
+  db: DbPool,
+  id: number,
+  parentId: number | null
+): Promise<CollectionOutcome> {
+  if (parentId === id) return { ok: false, error: 'A collection cannot sit inside itself.' }
+
+  try {
+    return await db.begin(async (tx) => {
+      const [row] = await tx<{ name: string; parent_id: number | null; subs: number }[]>`
+        select c.name, c.parent_id,
+               (select count(*)::int from ${tx(collections)} k where k.parent_id = c.id) as subs
+          from ${tx(collections)} c
+         where c.id = ${id}
+           for update of c`
+      if (!row) return { ok: false as const, error: 'No such collection.' }
+      if (row.parent_id === parentId) return { ok: true as const }
+
+      if (parentId !== null) {
+        if (row.subs > 0) {
+          return {
+            ok: false as const,
+            error: `${row.name} holds sub collections of its own, so it cannot become one.`,
+          }
+        }
+        const [parent] = await tx<{ parent_id: number | null }[]>`
+          select parent_id from ${tx(collections)} where id = ${parentId} for share`
+        if (!parent) return { ok: false as const, error: 'No such collection.' }
+        if (parent.parent_id !== null) {
+          return {
+            ok: false as const,
+            error: 'A sub collection cannot hold sub collections of its own.',
+          }
+        }
+      }
+
+      await tx`update ${tx(collections)} set parent_id = ${parentId} where id = ${id}`
+      // This shelf and its new parent, then the one it left.
+      await touchCollection(tx, id)
+      if (row.parent_id !== null) await touchCollection(tx, row.parent_id)
+      return { ok: true as const }
+    })
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      return { ok: false, error: 'There is already a collection with that name there.' }
+    }
+    throw error
+  }
+}
+
 export type CollectionPostFields = {
   collection_id: number
   file_name: string

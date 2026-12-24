@@ -12,6 +12,7 @@ import {
   deleteCollection,
   deleteCollectionPostRow,
   moveCollectionPosts,
+  setCollectionParent,
   updateCollection,
   updateCollectionPost,
   type CollectionInput,
@@ -216,6 +217,17 @@ export async function editCollection(
   return (
     ratingError(input) ??
     logged('collection:edit', { id, ...input }, dropping(updateCollection(db, id, input)))
+  )
+}
+
+/** Moves a shelf inside another, or out to the list with `parentId` null. */
+export async function reparentCollection(id: number, parentId: number | null): Promise<Outcome> {
+  const db = boardDb()
+  if (!db) return { ok: false, error: 'Not set up yet' }
+  return logged(
+    'collection:set-parent',
+    { id, parentId },
+    dropping(setCollectionParent(db, id, parentId))
   )
 }
 

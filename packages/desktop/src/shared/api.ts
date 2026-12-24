@@ -251,6 +251,8 @@ export type PostAppApi = {
   /** Its name, mark, rating and AI flag, answering with each as stored. */
   editCollection: (id: number, input: CollectionInput) => Promise<CollectionEdited>
   /** Refused while the shelf still holds anything — the whole rule of the feature. */
+  /** Moves a shelf inside another, or out to the shelf list with `null`. One level only. */
+  setCollectionParent: (id: number, parentId: number | null) => Promise<Outcome>
   deleteCollection: (id: number) => Promise<Outcome>
   /** One shelf's images, newest first. `after` is the cursor; `tags` the included pills,
    *  every one of which an image must carry, and `not` the excluded, none of which it may. */

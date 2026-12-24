@@ -12,6 +12,7 @@ import { StagingBox, useStaging } from './collection-staging'
 import { ManageBar } from './collection-manage'
 import { TagBar, useShelfTags } from './collection-tags'
 import { SubCollections } from './collection-subs'
+import { ParentPicker } from './collection-parent'
 
 /** A screenful, and what Load more adds. The window is wider than a phone and these are
  *  small tiles, so it is larger than the website's. */
@@ -39,6 +40,7 @@ export function CollectionView({
   siteUrl,
   onOpen,
   onCreated,
+  onRefresh,
   onBack,
 }: {
   collectionId: number
@@ -49,6 +51,8 @@ export function CollectionView({
   onOpen: (id: number) => void
   /** A sub collection was just named here; the list has to be read again to hold it. */
   onCreated: (id: number) => void
+  /** Read the shelf list again — after this shelf moved in or out of another. */
+  onRefresh: () => void
   onBack: () => void
 }) {
   // What an edit here stored, over the row the list was holding — which is not re-read
@@ -307,6 +311,16 @@ export function CollectionView({
                 return null
               }}
             />
+            {collection && (
+              <ParentPicker
+                shelf={collection}
+                collections={collections}
+                onMoved={() => {
+                  setRenaming(false)
+                  onRefresh()
+                }}
+              />
+            )}
           </Modal>
         )}
 

@@ -40,6 +40,8 @@ const api: PostAppApi = {
   createCollection: (input, parentId) =>
     ipcRenderer.invoke('collections:create', input, parentId ?? null),
   editCollection: (id, input) => ipcRenderer.invoke('collections:edit', id, input),
+  setCollectionParent: (id, parentId) =>
+    ipcRenderer.invoke('collections:set-parent', id, parentId),
   deleteCollection: (id) => ipcRenderer.invoke('collections:delete', id),
   listCollectionPosts: (options) => ipcRenderer.invoke('collections:posts', options),
   listCollectionTags: (collectionId) => ipcRenderer.invoke('collections:tags', collectionId),

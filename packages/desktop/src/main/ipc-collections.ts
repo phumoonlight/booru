@@ -11,6 +11,7 @@ import {
   readCollectionPosts,
   readCollections,
   editCollection,
+  reparentCollection,
   removeCollection,
   moveCollectionImages,
   removeCollectionPost,
@@ -104,6 +105,17 @@ export function registerCollectionIpc(): void {
    * `deleteCollection` counts first so the refusal can say how many are in the way, and the
    * foreign key refuses it regardless.
    */
+  /** `parent` null is the shelf list; the one-level rule is `setCollectionParent`'s. */
+  ipcMain.handle('collections:set-parent', async (_event, id: unknown, parent: unknown) => {
+    const parsedId = postIdSchema.safeParse(id)
+    if (!parsedId.success) return { ok: false as const, error: 'No such collection' }
+    const parentId = parent === null ? null : postIdSchema.safeParse(parent)
+    if (parentId !== null && !parentId.success) {
+      return { ok: false as const, error: 'No such collection' }
+    }
+    return reparentCollection(parsedId.data, parentId?.data ?? null)
+  })
+
   ipcMain.handle('collections:delete', async (_event, id: unknown) => {
     const parsed = postIdSchema.safeParse(id)
     if (!parsed.success) return { ok: false as const, error: 'No such collection' }

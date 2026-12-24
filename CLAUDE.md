@@ -264,7 +264,8 @@ of image on the board.
   desktop list, drawn as cards above its parent's images instead (`listCollections`'
   `parentId`: `null` the list, an id its children, absent every shelf). It is behind its
   parent's rating as well as its own (`shelfVisible`, `shelfRestricted`); names are unique
-  among siblings; a parent holding one cannot be deleted. A parent with nothing of its own
+  among siblings; a parent holding one cannot be deleted. ✏️ Edit moves a shelf inside
+  another or back out (`setCollectionParent`, the one-level rule checked in its transaction). A parent with nothing of its own
   takes its cover from its sub collections and is not hidden as empty.
 - **The cover is derived, not stored**: the newest image on the shelf. A `cover_post_id`
   would be a circular foreign key, a null to handle on every delete and a picker nobody

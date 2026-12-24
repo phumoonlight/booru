@@ -90,6 +90,7 @@ export function Collections({ siteUrl }: { siteUrl: string }) {
           void refresh()
           show(id)
         }}
+        onRefresh={() => void refresh()}
         onBack={() => {
           // A sub collection's way back is its parent, the page it was opened from.
           show(collection?.parent_id ?? null)
