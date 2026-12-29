@@ -433,8 +433,7 @@ function setSize(next) {
     }
   }, 400)
   if (!shown) return
-  const { width, height } = sizeOf(shown.node)
-  place(width, height, limitFor(shown.source))
+  place(shown.width, shown.height, limitFor(shown.source))
   repaintCaption()
 }
 
@@ -472,6 +471,7 @@ function build() {
         box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 18px 48px rgba(0, 0, 0, 0.65);
       }
       #box.on { display: block; }
+      #stage { width: 100%; height: 100%; }
       #stage > * { display: block; width: 100%; height: 100%; object-fit: contain; }
       #caption {
         position: absolute;
@@ -545,19 +545,36 @@ function limitFor(source) {
  */
 function repaintCaption() {
   if (!shown) return
-  const { width, height } = sizeOf(shown.node)
+  const { width, height } = shown
   const other = shown.source === 'sample' ? 'thumbnail' : 'sample'
   const percent = size === 1 ? '' : ` · ${Math.round(size * 100)}%`
   caption.innerHTML = `${width}×${height} · ${shown.source}${percent} · <b>S</b> ${other}`
 }
 
-function paint(node, source) {
-  const { width, height } = sizeOf(node)
+/**
+ * `from` is the element whose size to trust. A thumbnail's clone is not decoded yet when
+ * it is painted — same bytes, but a fresh element — so its own natural size reads 0 and
+ * the box fell back to an 850px square with the picture pinned to its top. The page's
+ * thumbnail beside it is decoded and has the answer.
+ */
+function paint(node, source, from = node) {
+  const { width, height } = sizeOf(from)
   stage.replaceChildren(node)
-  shown = { node, source }
+  shown = { node, source, width, height }
   repaintCaption()
   place(width, height, limitFor(source))
   if (node.play) node.play().catch(() => {})
+  // Still no size of its own: measure again once it has one, if it is still the one shown.
+  if (!(from.naturalWidth || from.videoWidth)) {
+    const settle = () => {
+      if (shown?.node !== node) return
+      Object.assign(shown, sizeOf(node))
+      repaintCaption()
+      place(shown.width, shown.height, limitFor(source))
+    }
+    node.addEventListener('load', settle, { once: true })
+    node.addEventListener('loadedmetadata', settle, { once: true })
+  }
 }
 
 /**
@@ -642,7 +659,7 @@ function show(img) {
   // Bigger mode stops here, and so does the first frame of sample mode: the thumbnail
   // goes up immediately either way, and in sample mode the real one replaces it when it
   // arrives. Nothing about the frame moves when it does.
-  paint(enlarge(img), 'thumbnail')
+  paint(enlarge(img), 'thumbnail', img)
   if (!entry || entry.failed) return
 
   entry.promise.then(
